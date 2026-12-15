@@ -1,0 +1,603 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>fNIRS Session 2 · From raw light to brain networks</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="engine/deck.css">
+<script src="engine/deck.js"></script>
+<script src="engine/viz.js"></script>
+<script src="data/s2_data.js"></script>
+<script src="data/extinction.js"></script>
+<script src="engine/pipeline.js"></script>
+<script src="engine/s2widgets.js"></script>
+<script src="engine/s2homer.js"></script>
+<script src="engine/extras.js"></script>
+<style>
+  .map { display: flex; gap: 10px; align-items: stretch; margin-top: 10px; }
+  .map .st { flex: 1; background: var(--card); border: 2px solid var(--line); border-radius: 14px; padding: 16px 14px; font-size: 22px; font-weight: 700; text-align: center; }
+  .map .st small { display: block; font-weight: 400; color: var(--muted); font-size: 18px; margin-top: 6px; }
+  .map .st:hover { border-color: var(--amber); background: #fff6e2; }
+  .map .ar { align-self: center; color: var(--muted); font-size: 26px; }
+</style>
+</head>
+<body>
+<div id="viewport"><div id="stage">
+
+<!-- 1 -->
+<section class="slide" id="title" data-title="Title">
+  <div style="margin-top:150px;max-width:880px"><div class="kicker">fNIRS hands-on · Session 2 of 2</div>
+  <h1>From raw light<br>to brain networks</h1>
+  <p class="lead">Analysis in Homer3 (GUI and scripts) and MNE-Python, live on real data</p></div>
+  <div data-widget="hero" style="position:absolute;right:90px;top:110px;width:820px;height:780px"></div>
+  <p class="muted small" style="margin-top:auto">Press <b>?</b> for keys · <b>S</b> speaker notes · <b>L</b> laser · <b>D</b> pen</p>
+  <div class="src">Example data: MNE fNIRS motor dataset (Luke et al.; mne.datasets.fnirs_motor). Everything you see is computed live in this page.</div>
+  <aside class="notes">Welcome back. Today every plot is live: the deck re-runs a full fNIRS pipeline in the browser on a real finger-tapping recording, so we can turn every knob together. Attendees follow along in the notebook (Python) or homer3_tutorial.m (MATLAB).</aside>
+</section>
+
+<!-- 2 -->
+<section class="slide" id="plan" data-title="The pipeline map">
+  <h2>Today's map: one pipeline, every step live</h2>
+  <p class="lead" style="font-size:32px">Click a step to jump to it. The same recording flows through every slide, so a change you make early (e.g. turning off motion correction) shows up in the block averages, the GLM and the networks later.</p>
+  <div class="map">
+    <div class="st" data-goto="raw">Load &amp; look<small>intensity</small></div><span class="ar">→</span>
+    <div class="st" data-goto="sci">Quality<small>SCI</small></div><span class="ar">→</span>
+    <div class="st" data-goto="motion">Motion<small>TDDR / spline</small></div><span class="ar">→</span>
+    <div class="st" data-goto="ssr">Short ch.<small>regression</small></div><span class="ar">→</span>
+    <div class="st" data-goto="mbll">MBLL<small>OD → Hb</small></div><span class="ar">→</span>
+    <div class="st" data-goto="filter">Filter<small>band-pass</small></div><span class="ar">→</span>
+    <div class="st" data-goto="blockavg">Average<small>epochs</small></div><span class="ar">→</span>
+    <div class="st" data-goto="glm">GLM<small>β, t</small></div><span class="ar">→</span>
+    <div class="st" data-goto="metrics">Metrics<small>export</small></div><span class="ar">→</span>
+    <div class="st" data-goto="conn">Networks<small>connectivity, graphs</small></div>
+  </div>
+  <div class="grid3" style="margin-top:44px">
+    <div class="card"><h3><span class="dot" style="background:var(--amber)"></span>Watch</h3><p class="small">I turn the knobs here on a 50-min finger-tapping recording.</p></div>
+    <div class="card"><h3><span class="dot" style="background:var(--green)"></span>Do</h3><p class="small">You run the same step in the notebook, a Homer3 script, or the Homer3 GUI (<span data-goto="dh" style="text-decoration:underline">section 03</span>: no coding).</p></div>
+    <div class="card"><h3><span class="dot" style="background:var(--hbr)"></span>Decide</h3><p class="small">Quiz slides: vote, then we reveal and argue about it.</p></div>
+  </div>
+  <div class="src">Pipeline order after Pinti et al. 2019 Front Hum Neurosci 12:505 and the MNE-NIRS tutorials (mne.tools/mne-nirs).</div>
+  <aside class="notes">Show the map; click 'Quality' to demonstrate the jump, then press Home to return. Point out that the deck has a state: settings carry forward.</aside>
+</section>
+
+<!-- 3 -->
+<section class="slide" id="setup" data-title="Setup check">
+  <h2>Setup check (2 minutes)</h2>
+  <div class="row grow">
+    <div class="tabset grow">
+      <div class="tabs"><button class="on">Python</button><button>MATLAB / Homer3</button></div>
+      <div class="pane on"><pre class="code" data-lang="sh">
+python -m venv .venv &amp;&amp; source .venv/bin/activate
+pip install -r session2/python/requirements.txt
+jupyter lab session2/python/fnirs_mne_tutorial.ipynb
+# first cell downloads the example data (~18 MB)</pre></div>
+      <div class="pane"><pre class="code" data-lang="m">
+% 1. download Homer3: github.com/BUNPC/Homer3
+cd Homer3; setpaths              % adds everything to the path
+% 2. Brain Connectivity Toolbox on the path (graph metrics)
+addpath('BCT')
+% 3. open the script
+edit session2/matlab/homer3_tutorial.m</pre></div>
+    </div>
+    <div class="card" style="width:560px"><h3>Ready when…</h3><ul class="check">
+      <li>the notebook's first cell prints the raw object</li><li>or <span class="mono">SnirfClass</span> loads in MATLAB</li><li>you have your Session 1 .snirf (optional)</li><li>you can see this slide</li></ul></div>
+  </div>
+  <div class="grid3" style="margin-top:18px">
+    <div class="card" style="padding:14px 20px"><h3>Route A · MNE-Python</h3><p class="small">Notebook, every step in code. Free, scriptable, reproducible.</p></div>
+    <div class="card" style="padding:14px 20px"><h3>Route B · Homer3 scripts</h3><p class="small">homer3_tutorial.m: the same hmrR_ functions, called in order.</p></div>
+    <div class="card" style="padding:14px 20px;border-color:var(--amber)"><h3>Route C · Homer3 GUI</h3><p class="small">MATLAB only to launch it: <span class="mono">setpaths</span>, <span class="mono">Homer3</span>. Everything else by clicks (section 03).</p></div></div>
+  <div class="src">Homer3: github.com/BUNPC/Homer3 (Huppert et al. 2009 Appl Opt 48:D280) · MNE-NIRS: mne.tools/mne-nirs (Luke et al. 2021 Neurophotonics 8:025008) · BCT: sites.google.com/site/bctnet</div>
+  <aside class="notes">Helpers walk the room. Anyone stuck follows along on the slides: every step is visible here.</aside>
+</section>
+
+<!-- 4 -->
+<section class="slide divider" id="d1" data-short="Data &amp; tools"><div class="num">01</div><h1>Data &amp; tools</h1><p class="lead">What Aurora gave us, and who can read it</p>
+  <div class="src">Session 2 · fNIRS hands-on tutorial</div></section>
+
+<!-- 5 -->
+<section class="slide" id="snirf" data-title="Inside a SNIRF file">
+  <h2>Inside a .snirf file: click through it</h2>
+  <div class="grow" data-widget="snirf"></div>
+  <div class="src">SNIRF specification v1.1, github.com/fNIRS/snirf (Tucker et al. 2023 Neurophotonics 10:013507) · Homer3 SnirfClass · MNE read_raw_snirf</div>
+  <aside class="notes">SNIRF is HDF5. Click dataTimeSeries, measurementList, stim. Emphasise: your LSL markers become /nirs/stim. Aurora exports SNIRF next to the NIRx native files (.wl1/.wl2/.hdr).</aside>
+</section>
+
+<!-- 6 -->
+<section class="slide" id="rosetta" data-title="Homer3 ↔ MNE">
+  <h2>Same pipeline, two toolboxes</h2>
+  <table class="t" style="font-size:23px">
+    <tr><th style="width:18%">Step</th><th>Homer3 (MATLAB)</th><th>MNE-Python / MNE-NIRS</th></tr>
+    <tr><td>Load</td><td class="mono">SnirfClass('f.snirf')</td><td class="mono">read_raw_snirf / read_raw_nirx</td></tr>
+    <tr><td>Intensity → OD</td><td class="mono">hmrR_Intensity2OD</td><td class="mono">optical_density</td></tr>
+    <tr><td>Bad channels</td><td class="mono">hmrR_PruneChannels</td><td class="mono">scalp_coupling_index</td></tr>
+    <tr><td>Motion</td><td class="mono">hmrR_MotionArtifactByChannel → Spline / Wavelet</td><td class="mono">temporal_derivative_distribution_repair</td></tr>
+    <tr><td>Short channels</td><td class="mono">inside hmrR_GLM (rhoSD_ssThresh)</td><td class="mono">short_channel_regression / GLM regressor</td></tr>
+    <tr><td>OD → Hb</td><td class="mono">hmrR_OD2Conc (<b>ppf default [1 1]</b>)</td><td class="mono">beer_lambert_law (<b>ppf default 6</b>)</td></tr>
+    <tr><td>Filter</td><td class="mono">hmrR_BandpassFilt</td><td class="mono">raw.filter(l_freq, h_freq)</td></tr>
+    <tr><td>Average / GLM</td><td class="mono">hmrR_BlockAvg · hmrR_GLM</td><td class="mono">mne.Epochs · run_glm</td></tr>
+    <tr><td>Export</td><td class="mono">SnirfClass.Save · writetable</td><td class="mono">raw.save · write_raw_snirf · to_data_frame</td></tr>
+  </table>
+  <div class="src">Function names checked against Homer3 master (FuncRegistry/UserFunctions) and MNE-NIRS 0.7 · Huppert et al. 2009; Gramfort et al. 2013 Front Neurosci 7:267; Luke et al. 2021</div>
+  <aside class="notes">Keep this table up during hands-on. The ppf row is the trap we will meet on the MBLL slide.</aside>
+</section>
+
+<!-- 7 -->
+<section class="slide" id="q1" data-title="Quiz: which file?">
+  <div class="kicker">Quiz</div><h2>You recorded with Aurora. Which file do you hand to MNE <i>and</i> Homer3?</h2>
+  <div class="quiz"><div class="opts">
+    <button class="opt">the .wl1 and .wl2 files</button><button class="opt" data-correct>the .snirf file</button>
+    <button class="opt">the .tri file</button><button class="opt">the _config.hdr file</button></div>
+    <p class="why">SNIRF holds data, probe, stimuli and metadata in one standard file. MNE can also read the native NIRx folder (read_raw_nirx), but only SNIRF works in both.</p></div>
+  <div class="src">NIRx Aurora fNIRS User Guide v2023.09 (data files) · SNIRF specification, github.com/fNIRS/snirf</div>
+</section>
+
+<!-- 8 -->
+<section class="slide divider" id="d2" data-short="Loading"><div class="num">02</div><h1>Loading &amp; looking</h1><p class="lead">Never process what you haven't looked at</p><div class="src">Session 2</div></section>
+
+<!-- 9 -->
+<section class="slide" id="raw" data-title="Raw data browser">
+  <h2>Look before you touch</h2>
+  <div class="grow" data-widget="rawbrowser"></div>
+  <div class="src">Data: MNE fNIRS motor dataset, participant 1 (Luke et al.; mne.datasets.fnirs_motor), NIRScout 7.8 Hz, shown resampled to 3.9 Hz</div>
+  <aside class="notes">Pick a long channel: see heartbeat at 60 s zoom, the blocks, slow drift at 50 min. Then pick a ring (short channel). Ask: which wavelength is brighter and why? (850 nm: less absorption, and the LEDs differ.) Switch to OD: both wavelengths now comparable.</aside>
+</section>
+
+<!-- 10 -->
+<section class="slide" id="loadcode" data-title="Loading code">
+  <h2>Loading, in both toolboxes</h2>
+  <div class="row grow">
+    <div class="tabset grow"><div class="tabs"><button class="on">MNE-Python</button><button>Homer3</button></div>
+      <div class="pane on"><pre class="code">
+import mne
+raw = mne.io.read_raw_snirf("sub-01.snirf")   # or read_raw_nirx(folder)
+raw.load_data()
+
+raw.annotations.set_durations(5)              # tapping blocks lasted 5 s
+raw.annotations.rename({"1.0": "Control",
+                        "2.0": "Tapping/Left",
+                        "3.0": "Tapping/Right"})
+raw.plot(n_channels=20, duration=300)         # look!</pre></div>
+      <div class="pane"><pre class="code" data-lang="m">
+acq  = SnirfClass('sub-01.snirf');
+I    = acq.data.copy;        % keep the raw intact
+prb  = acq.probe;
+stim = acq.stim;             % one entry per condition
+
+% or the GUI: cd to the data folder, type Homer3
+% → probe, raw traces and stims for every file</pre></div></div>
+    <div class="card" style="width:540px"><h3>Check immediately</h3><ul class="check">
+      <li>sampling rate (Aurora config)</li><li>number of channels and short channels</li><li>duration</li><li>triggers per condition: did every LSL marker arrive?</li><li>wavelengths 760 / 850 nm</li></ul></div>
+  </div>
+  <div class="guiroute"><span class="k">Homer3 GUI</span><span class="p"><b>cd</b> to the data folder, type <b>Homer3</b> → Plot Type <b>Raw</b> → click channels on the probe. Stims show as coloured lines.</span><button class="btn" data-hstep="3">▶ show me in the GUI</button></div>
+  <div class="src">MNE tutorial "Preprocessing functional near-infrared spectroscopy (fNIRS) data" (mne.tools) · Homer3 wiki, github.com/BUNPC/Homer3/wiki</div>
+</section>
+
+<!-- 11 -->
+<!-- Homer3 GUI section -->
+<section class="slide divider" id="dh" data-short="Homer3"><div class="num">03</div><h1>Homer3 without code</h1><p class="lead">The same pipeline, by clicks: start-up, stream editor, Calculate, stims, Plot Probe, export</p><div class="src">Session 2</div></section>
+
+<section class="slide" id="homerstart" data-title="Starting Homer3">
+  <h2>From the MATLAB prompt to a loaded group</h2>
+  <div class="grid3 grow" style="align-content:start">
+    <div class="card"><h3><span class="num-badge">1</span>&nbsp; Launch</h3><pre class="code" data-lang="m" style="font-size:21px">
+cd ~/toolboxes/Homer3
+setpaths     % once per MATLAB session
+cd ~/data/fnirs_motor
+Homer3</pre><p class="small" style="margin-top:12px">From GitHub: the zip has no submodule libraries; follow the README. Compiled version: MATLAB Runtime R2017b (9.3).</p></div>
+    <div class="card"><h3><span class="num-badge">2</span>&nbsp; The folder is the group</h3><pre class="code" style="font-size:19px;line-height:1.45">
+fnirs_motor/          <span class="c">← group</span>
+├─ sub-01/            <span class="c">← subject</span>
+│  ├─ sub-01_run01.snirf  <span class="c">← run</span>
+│  └─ sub-01_run02.snirf
+├─ sub-02/ …
+└─ derivatives/homer/ <span class="c">← Homer3 output</span>
+   ├─ groupResults.mat
+   └─ one .mat per subject / run</pre><p class="small" style="margin-top:12px">Any folder holding .snirf files is a group. Only .nirs files? Homer3 offers to convert them to .snirf (click YES); originals stay untouched.</p></div>
+    <div class="card"><h3><span class="num-badge">3</span>&nbsp; First launch</h3><ul class="check">
+      <li><span>Dialog: load a processing options file (<b>.cfg</b>)? Pick yours, or <b>Cancel</b></span></li>
+      <li><span>Cancel → <i>Loading default config file</i> → OK writes a default stream</span></li>
+      <li><span>Default run stream: Intensity2OD → BandpassFilt → OD2Conc → BlockAvg</span></li>
+      <li><span>Folder already processed: no prompt, results reload</span></li>
+      <li><span>Your lab's .cfg in every study folder = same processing for everyone</span></li></ul></div>
+  </div>
+  <div class="src">Homer3 wiki (github.com/BUNPC/Homer3/wiki): Getting started with Homer3 · Directory structure and data file organization · Loading Dataset and Converting Format · Choosing a processing stream config file · Output Files · Huppert et al. 2009 Appl Opt 48:D280</div>
+  <aside class="notes">Show the folder logic first: Homer3 treats the folder you start in as the group. The .cfg question confuses everyone on day one: Cancel then OK gives the default stream. Point at derivatives/homer: that is where results live, and Reset clears it.</aside>
+</section>
+
+<section class="slide" id="homergui" data-title="Homer3 GUI simulator">
+  <h2 style="font-size:52px;margin-bottom:6px">The Homer3 GUI, live: follow the tour or click freely</h2>
+  <div data-widget="homergui" style="height:820px"></div>
+  <div class="src">Schematic re-creation for teaching, not Homer3 itself; no screenshots. Menu, control and function names: Homer3 wiki (github.com/BUNPC/Homer3/wiki). Computed live on the MNE fNIRS motor dataset. Simplified: spline-style correction, GLM ≈ short-channel regression + drift removal + averaging, Wavelet/PCA not run.</div>
+  <aside class="notes">Use the tour bar: ▶ moves on, 'Show me' performs the step. Good moments: (1) Cancel/OK on the .cfg prompt; (2) Edit Processing Stream: load '+ pruning &amp; motion'; (3) Edit Options: point at ppf 1 1 and dRange 1e4 1e7; with the original dRange Calculate prunes every channel, a real NIRx pitfall; (4) Edit Stimulus: toggle a stim, close without Save to file, Calculate: nothing changes. Then save and Calculate again. Let a volunteer drive.</aside>
+</section>
+
+<section class="slide" id="homermap" data-title="Homer3 GUI cheat sheet">
+  <h2>Homer3 GUI cheat sheet</h2>
+  <table class="t tight" style="font-size:20px">
+    <tr><th>Task</th><th>In the GUI</th><th>Script equivalent</th><th></th></tr>
+    <tr><td>Launch &amp; load</td><td><span class="mono">setpaths</span>, then <span class="mono">Homer3</span> in the data folder</td><td class="mono">SnirfClass('f.snirf')</td><td><button class="btn" data-hstep="0">▶</button></td></tr>
+    <tr><td>Look at raw data</td><td>Plot Type <b>Raw</b> · wavelength list · click channels on the probe</td><td class="mono">acq.data</td><td><button class="btn" data-hstep="3">▶</button></td></tr>
+    <tr><td>Build the stream</td><td><b>Tools → Edit Processing Stream</b> · Add · Up/Down · Save (.cfg)</td><td>call functions in order</td><td><button class="btn" data-hstep="4">▶</button></td></tr>
+    <tr><td>Set parameters</td><td><b>Edit Options</b> (edit boxes per function) · EXIT</td><td>function arguments</td><td><button class="btn" data-hstep="5">▶</button></td></tr>
+    <tr><td>Run it</td><td><b>Calculate</b>: the selected element and everything under it</td><td>—</td><td><button class="btn" data-hstep="6">▶</button></td></tr>
+    <tr><td>Hb &amp; HRF</td><td>Plot Type <b>Conc</b> · Hb list (HbO/HbR/HbT) · tick <b>HRF</b></td><td class="mono">hmrR_OD2Conc · hmrR_BlockAvg</td><td><button class="btn" data-hstep="7">▶</button></td></tr>
+    <tr><td>Motion</td><td><b>Show Excluded by Chan</b> · <b>Exclude Time</b> + drag</td><td class="mono">hmrR_MotionArtifactByChannel</td><td><button class="btn" data-hstep="8">▶</button></td></tr>
+    <tr><td>Fix stimuli</td><td><b>Tools → Edit Stimulus</b> · Toggle active on/off · <b>Save to file</b></td><td class="mono">acq.stim</td><td><button class="btn" data-hstep="9">▶</button></td></tr>
+    <tr><td>HRFs on the probe</td><td><b>Tools → Plot Probe</b> · show Hidden Measurements · Duplicate Plot</td><td>—</td><td><button class="btn" data-hstep="10">▶</button></td></tr>
+    <tr><td>Export</td><td><b>File → Export → HRF</b> · 'HRF' or 'Subjects HRF mean' · SUBMIT</td><td class="mono">writetable</td><td><button class="btn" data-hstep="11">▶</button></td></tr>
+    <tr><td>Start over</td><td><b>File → Reset Curr Proc Element</b> / <b>Reset Group Folder</b></td><td>delete derivatives/homer</td><td><button class="btn" data-hstep="12">▶</button></td></tr>
+  </table>
+  <div class="src">Homer3 wiki: Features of MainGUI · Creating your own processing stream · Setting processing stream parameters · Running Processing Stream · Viewing Processed Data · Manually Excluding Data · Starting StimEditGUI · Viewing HRF in Probe Space · Exporting HRF data · Reset Dataset</div>
+  <aside class="notes">Hand-out version of the simulator. Each ▶ jumps to the simulator and performs that step.</aside>
+</section>
+
+<section class="slide" id="qh" data-title="Quiz: stims">
+  <div class="kicker">Quiz</div><h2>You toggled three Tapping/Right stims off in Edit Stimulus, pressed Calculate, and still get n = 30 trials. Why?</h2>
+  <div class="quiz"><div class="opts">
+    <button class="opt">toggled stims are only removed after restarting Homer3</button><button class="opt" data-correct>the edits were never written: StimEditGUI needs 'Save to file'</button>
+    <button class="opt">hmrR_BlockAvg ignores the stim values</button><button class="opt">Calculate only runs on the group level</button></div>
+    <p class="why">Stim edits live in the dialog until <b>Save to file</b> writes them into the .snirf. A toggled stim gets value −1 and drops out of the average; it is not deleted and can be toggled back. Try it in the simulator.</p></div>
+  <div class="src">Homer3 wiki: Starting StimEditGUI · Excluding or Deleting stimulus marks</div>
+</section>
+
+<section class="slide divider" id="d3" data-short="Quality &amp; noise"><div class="num">04</div><h1>Quality &amp; noise</h1><p class="lead">Which channels do we trust, and what is everything that isn't brain?</p><div class="src">Session 2</div></section>
+
+<!-- 12 -->
+<section class="slide" id="sci" data-title="Scalp coupling index">
+  <h2>Quality: do both wavelengths see the heartbeat?</h2>
+  <div class="pipebar" data-widget="pipebar"></div>
+  <div class="grow" data-widget="sci"></div>
+  <div class="guiroute"><span class="k">Homer3 GUI</span><span class="p">add <b>hmrR_PruneChannels</b> to the stream (Edit Options: dRange, SNRthresh, SDrange) → Calculate → Plot Probe: <b>show Hidden Measurements</b> draws pruned channels dashed.</span><button class="btn" data-hstep="10">▶ show me in the GUI</button></div>
+  <div class="src">Scalp coupling index: Pollonini et al. 2016 Biomed Opt Express 7:5104; QT-NIRS (Hernandez &amp; Pollonini 2020) · MNE scalp_coupling_index · data: MNE fNIRS motor dataset</div>
+  <aside class="notes">This recording is clean: no channel below 0.5. Drag the threshold up to 0.8 to see which channels would go. Homer3's hmrR_PruneChannels uses intensity range and SNR instead: and its default dRange [1e4 1e7] assumes arbitrary units, while NIRSport2 data are in volts. Set dRange for your device or every channel is pruned.</aside>
+</section>
+
+<!-- 13 -->
+<section class="slide" id="psd" data-title="Noise anatomy">
+  <h2>Know your noise: the power spectrum</h2>
+  <div class="grow" data-widget="psd"></div>
+  <div class="src">Tachtsidis &amp; Scholkmann 2016 Neurophotonics 3:031405 · Scholkmann et al. 2014 NeuroImage 85:6 · spectrum: Welch, computed live from the MNE fNIRS motor dataset</div>
+  <aside class="notes">Ask the room to find the heartbeat peak before you name it. Then: the task sits at a few hundredths of a Hz, right where drift and Mayer waves live. The grey short-channel spectrum has the same physiology peaks: that is why short channels work.</aside>
+</section>
+
+<!-- 14 -->
+<section class="slide" id="q2" data-title="Quiz: Mayer waves">
+  <div class="kicker">Quiz</div><h2>Mayer waves (~0.1 Hz) overlap your task frequency. Best tool?</h2>
+  <div class="quiz"><div class="opts">
+    <button class="opt">a tighter low-pass filter</button><button class="opt">a notch filter at 0.1 Hz</button>
+    <button class="opt" data-correct>short-channel regression (or physiology regressors)</button><button class="opt">more motion correction</button></div>
+    <p class="why">Any filter that removes 0.1 Hz also removes your response at the same frequencies. Short channels measure the systemic part directly, so it can be regressed out.</p></div>
+  <div class="src">Tachtsidis &amp; Scholkmann 2016 · Santosa et al. 2020 Neurophotonics 7:035009 · Scholkmann et al. 2022 Neurophotonics 9:030801</div>
+</section>
+
+<!-- 15 -->
+<section class="slide" id="motion" data-title="Motion correction">
+  <h2>Motion artifacts: inject them, then repair them</h2>
+  <div class="pipebar" data-widget="pipebar"></div>
+  <div class="grow" data-widget="motion"></div>
+  <div class="src">TDDR: Fishburn et al. 2019 NeuroImage 184:171 (port of MNE's implementation) · spline: Scholkmann et al. 2010 Physiol Meas 31:649 (simplified here) · artifacts are synthetic, added to real data so we know the truth</div>
+  <aside class="notes">Tick 'inject': the artifacts are synthetic, added on top of the real data, so the green dashed line is the truth. Switch none → TDDR → spline-style and read the error. TDDR handles spikes and shifts without tuning; spline needs a detection step (Homer3: hmrR_MotionArtifactByChannel). Leave it on TDDR before moving on: the rest of the deck uses this setting.</aside>
+</section>
+
+<!-- 16 -->
+<section class="slide" id="motioncode" data-title="Motion methods">
+  <h2>Choose by artifact type, report the parameters</h2>
+  <div class="row grow">
+    <table class="t" style="width:900px;font-size:23px">
+      <tr><th>Method</th><th>Good for</th><th>Homer3</th><th>MNE</th></tr>
+      <tr><td>Spline</td><td>baseline shifts</td><td class="mono">hmrR_MotionCorrectSpline (p 0.99)</td><td>–</td></tr>
+      <tr><td>Wavelet</td><td>spikes</td><td class="mono">hmrR_MotionCorrectWavelet (iqr 1.5)</td><td>–</td></tr>
+      <tr><td>Spline + wavelet</td><td>mixed (Di Lorenzo 2019)</td><td>chain both</td><td>–</td></tr>
+      <tr><td>TDDR</td><td>automatic, no tuning</td><td>–</td><td class="mono">temporal_derivative_…</td></tr>
+      <tr><td>PCA / tPCA</td><td>many channels</td><td class="mono">hmrR_MotionCorrectPCArecurse</td><td>–</td></tr>
+    </table>
+    <div class="tabset grow"><div class="tabs"><button class="on">MNE</button><button>Homer3</button></div>
+      <div class="pane on"><pre class="code" style="font-size:19px">
+from mne.preprocessing.nirs import (
+    optical_density,
+    temporal_derivative_distribution_repair)
+raw_od = optical_density(raw)
+raw_od = temporal_derivative_distribution_repair(raw_od)</pre></div>
+      <div class="pane"><pre class="code" data-lang="m">
+dod = hmrR_Intensity2OD(I);
+[~, tIncCh] = hmrR_MotionArtifactByChannel( ...
+    dod, prb, [], mlAct, [], 0.5, 1, 50, 5);
+dod = hmrR_MotionCorrectSpline(dod, mlAct, tIncCh, 0.99, 1);
+dod = hmrR_MotionCorrectWavelet(dod, [], mlAct, 1.5, 1);</pre></div></div>
+  </div>
+  <div class="guiroute"><span class="k">Homer3 GUI</span><span class="p">Edit Processing Stream: <b>hmrR_MotionArtifactByChannel</b> then <b>hmrR_MotionCorrectSpline</b> (or Wavelet) · <b>Show Excluded by Chan</b> shades what was flagged.</span><button class="btn" data-hstep="8">▶ show me in the GUI</button></div>
+  <div class="src">Cooper et al. 2012 Front Neurosci 6:147 · Brigadoi et al. 2014 NeuroImage 85:181 · Di Lorenzo et al. 2019 NeuroImage 200:511 · Fishburn et al. 2019 · Homer3 UserFunctions</div>
+  <aside class="notes">Always correct on optical density, before the MBLL.</aside>
+</section>
+
+<!-- 17 -->
+<section class="slide" id="ssr" data-title="Short-channel regression">
+  <h2>Short channels: subtract the scalp</h2>
+  <div class="pipebar" data-widget="pipebar"></div>
+  <div class="grow" data-widget="ssr"></div>
+  <div class="src">Saager &amp; Berger 2005 JOSA A 22:1874 · Gagnon et al. 2011 NeuroImage 56:1362 · MNE-NIRS short_channel_regression (nearest short channel, OD) · data: MNE fNIRS motor dataset</div>
+  <aside class="notes">The 8 mm channel only sees scalp. After removing drift its signal tracks the long one closely (r ≈ 0.7–0.9). On raw OD, though, slow drift dominates and for S1–D1 the fit even gives a negative β: MNE's short_channel_regression fits on raw OD, so this happens in real analyses. Tick 'fit β on drift-free data' and compare the block averages. Toggle the regression itself: the dashed curve is without it.</aside>
+</section>
+
+<!-- 18 -->
+<section class="slide" id="mbll" data-title="Modified Beer–Lambert law">
+  <h2>OD → haemoglobin: the modified Beer–Lambert law</h2>
+  <div class="pipebar" data-widget="pipebar"></div>
+  <div class="grow" data-widget="mbll"></div>
+  <div class="src">Delpy et al. 1988 Phys Med Biol 33:1433 · absorption spectra: Prahl, omlc.org/spectra/hemoglobin (table used by MNE) · Scholkmann &amp; Wolf 2013 J Biomed Opt 18:105004 (DPF vs age) · Homer3 hmrR_OD2Conc · MNE beer_lambert_law</div>
+  <aside class="notes">Two unknowns, two wavelengths: a 2×2 system. Move λ₂ towards λ₁: separation collapses and noise explodes, which is why systems use ~760 and ~850 around the isosbestic point. Then press the Homer3 / MNE buttons: same data, 6× different numbers. Report the ppf. The slider changes the ppf of the whole deck pipeline.</aside>
+</section>
+
+<!-- 19 -->
+<section class="slide" id="filter" data-title="Filtering">
+  <h2>Filtering: keep the task, lose the rest</h2>
+  <div class="pipebar" data-widget="pipebar"></div>
+  <div class="grow" data-widget="filter"></div>
+  <div class="src">Pinti et al. 2019 Front Hum Neurosci 12:505 (filter choices) · MNE tutorial values 0.05–0.7 Hz; Homer3 example 0.01–0.5 Hz · zero-phase FFT band-pass computed live</div>
+  <aside class="notes">Drag the high-pass up to 0.1 Hz: the block average loses its shape, because the task lives below 0.1 Hz. Drag the low-pass down to 0.1: the response gets smeared. Rule of thumb: high-pass at least 3× below the task frequency. Restore with the MNE button.</aside>
+</section>
+
+<!-- 20 -->
+<section class="slide" id="precode" data-title="Pre-processing code">
+  <h2>The whole pre-processing chain, in code</h2>
+  <div class="row grow">
+    <div class="grow"><div class="kicker">MNE-Python</div><pre class="code" style="font-size:21px">
+raw_od = optical_density(raw)
+sci = scalp_coupling_index(raw_od)
+raw_od.info["bads"] = list(
+    np.array(raw_od.ch_names)[sci &lt; 0.5])
+raw_od = temporal_derivative_distribution_repair(raw_od)
+raw_od = short_channel_regression(raw_od)
+raw_od = get_long_channels(raw_od)
+raw_hb = beer_lambert_law(raw_od, ppf=6.0)
+raw_hb = raw_hb.filter(0.05, 0.7,
+           h_trans_bandwidth=0.2, l_trans_bandwidth=0.02)</pre></div>
+    <div class="grow"><div class="kicker">Homer3</div><pre class="code" data-lang="m" style="font-size:21px">
+dod   = hmrR_Intensity2OD(I);
+mlAct = hmrR_PruneChannels(I, prb, [], [], ...
+          [1e-4 10], 5, [0 45]);   % dRange in V!
+[~, tIncCh] = hmrR_MotionArtifactByChannel( ...
+          dod, prb, [], mlAct, [], 0.5, 1, 50, 5);
+dod = hmrR_MotionCorrectSpline(dod, mlAct, tIncCh, 0.99, 1);
+dod = hmrR_MotionCorrectWavelet(dod, [], mlAct, 1.5, 1);
+dod = hmrR_BandpassFilt(dod, 0.01, 0.5);
+dc  = hmrR_OD2Conc(dod, prb, [6 6]);   % match MNE</pre></div>
+  </div>
+  <div class="guiroute"><span class="k">Homer3 GUI</span><span class="p">Tools → <b>Edit Processing Stream</b>: build this chain from the Registry (Add, Up/Down) → <b>Save</b> as a .cfg → <b>Edit Options</b> for every number above → <b>Calculate</b>.</span><button class="btn" data-hstep="4">▶ show me in the GUI</button></div>
+  <div class="src">session2/python/fnirs_mne_tutorial.py and session2/matlab/homer3_tutorial.m (this tutorial) · MNE-NIRS 0.7 · Homer3 master</div>
+  <aside class="notes">Point at the order: OD → quality → motion → short channels → MBLL → filter. Homer3 filters in OD space; MNE in concentration. Both are fine; be consistent.</aside>
+</section>
+
+<!-- 21 -->
+<section class="slide" id="hands1" data-title="Hands-on 1">
+  <div class="kicker">Hands-on 1 · 12 minutes</div><h2>Run the pre-processing on your machine</h2>
+  <div class="row grow" style="align-items:center">
+    <div class="grow"><ul class="check">
+      <li>Python: notebook sections 1–7 (load → filter)</li><li>MATLAB script: homer3_tutorial.m sections 1–5</li><li>No code: Homer3 GUI, load the '+ pruning &amp; motion' stream, Calculate, then change one option</li>
+      <li>Change ONE thing (threshold, motion method, ppf) and compare</li><li>Done early? Load your Session 1 .snirf instead</li></ul></div>
+    <div data-widget="timer" data-min="12" style="width:640px"></div></div>
+  <div class="src">Exercises designed for this tutorial</div>
+</section>
+
+<!-- 22 -->
+<section class="slide divider" id="break" data-title="Break"><div class="kicker">Break</div><h1>5 minutes</h1><div data-widget="timer" data-min="5" style="margin-top:30px"></div><div class="src">Session 2</div></section>
+
+<!-- 23 -->
+<section class="slide divider" id="d4" data-short="Processed data"><div class="num">05</div><h1>Looking at processed data</h1><p class="lead">Block averages, maps, and the general linear model</p><div class="src">Session 2</div></section>
+
+<!-- 24 -->
+<section class="slide" id="blockavg" data-title="Block average explorer">
+  <h2>Block average: is it a haemodynamic response?</h2>
+  <div class="pipebar" data-widget="pipebar"></div>
+  <div class="grow" data-widget="blockavg"></div>
+  <div class="src">Epochs −5…15 s around each trigger, baseline −5…0 s, computed live · data: MNE fNIRS motor dataset (Luke et al.)</div>
+  <aside class="notes">Right tapping, left hemisphere S1–D1: HbO up, HbR down, peak ~5–7 s. Now click a right-hemisphere channel: smaller. Move the map time slider from 0 to 10 s: the left motor cortex lights up for right-hand tapping. Control: flat. Tick single trials: this is why we average.</aside>
+</section>
+
+<!-- 25 -->
+<section class="slide" id="glm" data-title="GLM">
+  <h2>The GLM: model the whole time series</h2>
+  <div class="pipebar" data-widget="pipebar"></div>
+  <div class="grow" data-widget="glm"></div>
+  <div class="src">Model y = Xβ + ε with SPM-style double-gamma HRF, cosine drifts (0.005 Hz), short-channel regressors; AR pre-whitening as in Barker et al. 2013 Biomed Opt Express 4:1366 (AR-IRLS) and Huppert 2016 Neurophotonics 3:010401 · fitted live on unfiltered HbO</div>
+  <aside class="notes">Left: the design matrix (time runs downward). Switch OLS ↔ AR: same β, much smaller t. fNIRS noise is autocorrelated, so OLS is over-confident. Toggle short-channel regressors; change the HRF peak. The three maps are t-values: left hemisphere for right tapping, right for left, and the contrast shows both.</aside>
+</section>
+
+<!-- 26 -->
+<section class="slide" id="glmcode" data-title="GLM code">
+  <h2>GLM in practice</h2>
+  <div class="row grow">
+    <div class="grow"><div class="kicker">MNE-NIRS</div><pre class="code" style="font-size:21px">
+from mne_nirs.experimental_design import \
+    make_first_level_design_matrix
+from mne_nirs.statistics import run_glm
+
+dm = make_first_level_design_matrix(
+        raw_hb, hrf_model="spm", stim_dur=5.0,
+        drift_model="cosine", high_pass=0.005)
+dm["ShortHbO"] = short_hbo_mean     # nuisance
+glm = run_glm(raw_hb, dm, noise_model="ar5")
+glm.to_dataframe()           # β, t, p per channel</pre></div>
+    <div class="grow"><div class="kicker">Homer3</div><pre class="code" data-lang="m" style="font-size:21px">
+dc = hmrR_OD2Conc(dod_unfiltered, prb, [6 6]);
+[yavg,~,~,~,yres,~,beta,~,stats] = ...
+  hmrR_GLM(dc, stim, prb, mlAct, [], tInc, [], ...
+           [-5 15], 2, 2, [0.1 3 1.8 3], ...
+           15, 1, 0, []);
+% glmSolveMethod 2 = AR-IRLS
+% basis 2 = modified gamma
+% SS regression: channels &lt; 15 mm
+% driftOrder 0 with AR-IRLS</pre></div>
+  </div>
+  <div class="guiroute"><span class="k">Homer3 GUI</span><span class="p">in the stream, replace <b>hmrR_BlockAvg</b> with <b>hmrR_GLM</b> (Edit Options: trange, driftOrder, rhoSD_ssThresh for short channels) → Calculate → tick <b>HRF</b>.</span><button class="btn" data-hstep="4">▶ show me in the GUI</button></div>
+  <div class="src">MNE-NIRS run_glm and make_first_level_design_matrix (mne.tools/mne-nirs) · Homer3 hmrR_GLM help text · Barker et al. 2013</div>
+</section>
+
+<!-- 27 -->
+<section class="slide" id="q3" data-title="Quiz: OLS vs AR">
+  <div class="kicker">Quiz</div><h2>Same channel: OLS gives t = 27, AR pre-whitening gives t = 19. Why?</h2>
+  <div class="quiz"><div class="opts">
+    <button class="opt">AR removes part of the brain signal</button><button class="opt" data-correct>neighbouring samples aren't independent; OLS overcounts the evidence</button>
+    <button class="opt">AR uses fewer trials</button><button class="opt">the HRF is different</button></div>
+    <p class="why">At 4–10 Hz, physiology makes samples strongly autocorrelated. OLS assumes independent errors, so its standard errors are too small and t-values too large (false positives).</p></div>
+  <div class="src">Huppert 2016 Neurophotonics 3:010401 · Barker et al. 2013 Biomed Opt Express 4:1366</div>
+</section>
+
+<!-- 28 -->
+<section class="slide divider" id="d5" data-short="Metrics"><div class="num">06</div><h1>Exporting &amp; computing metrics</h1><p class="lead">From curves to numbers you can run statistics on</p><div class="src">Session 2</div></section>
+
+<!-- 29 -->
+<section class="slide" id="metrics" data-title="Activation metrics">
+  <h2>From curves to numbers: pick the window <i>before</i> you look</h2>
+  <div class="pipebar" data-widget="pipebar"></div>
+  <div class="grow" data-widget="metrics"></div>
+  <div class="src">Window metrics as reviewed in Pinti et al. 2019 Front Hum Neurosci 12:505 · Yücel et al. 2021 Neurophotonics 8:012101 (pre-register windows) · computed live</div>
+  <aside class="notes">Drag the window: the numbers change. That is the danger: picking the window after looking at the data inflates effects. Pre-register it. Press Download: a tidy CSV for all channels and conditions, ready for R or pandas.</aside>
+</section>
+
+<!-- 30 -->
+<section class="slide" id="export" data-title="Export">
+  <h2>Export processed data</h2>
+  <div class="row grow">
+    <div style="width:620px"><div class="card"><h3>Live from this page</h3><div data-widget="export"></div></div></div>
+    <div class="tabset grow"><div class="tabs"><button class="on">MNE-Python</button><button>Homer3</button></div>
+      <div class="pane on"><pre class="code" style="font-size:21px">
+raw_hb.save("sub-01_haemo_raw.fif")
+epochs.save("sub-01_epo.fif")
+mne_nirs.io.write_raw_snirf(raw, "sub-01.snirf")
+epochs.to_data_frame(long_format=True) \
+      .to_csv("sub-01_epochs.csv")
+glm.to_dataframe().to_csv("sub-01_glm.csv")</pre></div>
+      <div class="pane"><pre class="code" data-lang="m" style="font-size:21px">
+out = SnirfClass('sub-01.snirf');  % keeps probe+stim
+out.data = dc;                     % processed Hb
+out.Save('sub-01_haemo_homer3.snirf');
+writetable(tbl, 'sub-01_block_average.csv');
+save('homer3_results.mat', 'dcAvg', 'beta', 'stats');
+% GUI: processing stream saved as processOpt .cfg</pre></div></div>
+  </div>
+  <div class="guiroute"><span class="k">Homer3 GUI</span><span class="p"><b>File → Export → HRF</b>: Data Type 'HRF' (time courses) or 'Subjects HRF mean' (one number per window) → SUBMIT → tab-separated .txt.</span><button class="btn" data-hstep="11">▶ show me in the GUI</button></div>
+  <div class="src">MNE: Raw.save, Epochs.to_data_frame, mne_nirs.io.write_raw_snirf · Homer3 SnirfClass.Save · BIDS-NIRS derivatives: bids-specification.readthedocs.io</div>
+  <aside class="notes">Always save the settings with the data (JSON button). One tidy table: subject, channel/ROI, condition, chroma, metric, value.</aside>
+</section>
+
+<!-- 31 -->
+<section class="slide" id="group" data-title="Group level">
+  <h2>Group level: one model across subjects</h2>
+  <div class="row grow">
+    <div class="col grow"><div class="grid2" style="gap:28px">
+      <div class="card"><h3><span class="dot" style="background:var(--hbr)"></span>Average channels into ROIs</h3><p class="small">Fewer tests, robust to small cap shifts between people.</p></div>
+      <div class="card"><h3><span class="dot" style="background:var(--amber)"></span>Mixed model</h3><p class="small">value ~ condition + (1 | subject): uses every subject's estimate and its uncertainty.</p></div>
+      <div class="card"><h3><span class="dot" style="background:var(--hbo)"></span>Correct for multiple comparisons</h3><p class="small">FDR across channels (Benjamini–Hochberg).</p></div>
+      <div class="card"><h3><span class="dot" style="background:var(--green)"></span>Report HbO <i>and</i> HbR</h3><p class="small">A real response has both; HbO alone is easier to fool.</p></div></div></div>
+    <div style="width:760px"><pre class="code" style="font-size:21px">
+import statsmodels.formula.api as smf
+df = all_subjects_glm.query("Chroma == 'hbo'")
+m = smf.mixedlm("theta ~ -1 + ch_name:Condition",
+                df, groups=df["ID"]).fit(method="nm")
+print(m.summary())</pre></div>
+  </div>
+  <div class="src">MNE-NIRS group-level GLM tutorial (mne.tools/mne-nirs) · Santosa et al. 2018 Algorithms 11:73 (NIRS Brain AnalyzIR) · Benjamini &amp; Hochberg 1995 J R Stat Soc B 57:289</div>
+</section>
+
+<!-- 32 -->
+<section class="slide divider" id="d6" data-short="Connectivity"><div class="num">07</div><h1>Connectivity &amp; graphs</h1><p class="lead">Which channels fluctuate together, and how not to fool yourself</p><div class="src">Session 2</div></section>
+
+<!-- 33 -->
+<section class="slide" id="conn" data-title="Functional connectivity">
+  <h2>Functional connectivity: pre-processing makes or breaks it</h2>
+  <div class="pipebar" data-widget="pipebar"></div>
+  <div class="grow" data-widget="conn"></div>
+  <div class="src">Santosa et al. 2017 J Biomed Opt 22:055002 (autocorrelation, pre-whitening) · Al-Aidroos et al. 2012 PNAS 109:14675 (background connectivity) · Bastos &amp; Schoffelen 2016 Front Syst Neurosci 9:175 · computed live</div>
+  <aside class="notes">Step through 1 → 2 → 3 and watch the mean |r| fall. Naive correlations on task data are dominated by the shared task response and systemic physiology. Click a cell to see the two time series. Then go back to the SSR slide, switch it off, return: naive r goes up again.</aside>
+</section>
+
+<!-- 34 -->
+<section class="slide" id="graphtoy" data-title="Graph metrics, by hand">
+  <h2>Graph metrics, by hand</h2>
+  <div class="grow" data-widget="graphtoy"></div>
+  <div class="src">Definitions: Rubinov &amp; Sporns 2010 NeuroImage 52:1059 (Brain Connectivity Toolbox) · Latora &amp; Marchiori 2001 Phys Rev Lett 87:198701 (efficiency) · Newman 2006 PNAS 103:8577 (modularity)</div>
+  <aside class="notes">Start with 'two modules': high clustering and modularity, and node 4 or 5 is the bridge (high betweenness). Click the bridge edge away: L becomes ∞ but efficiency still works. Hub: one node carries all paths. Ask the audience to predict before each click.</aside>
+</section>
+
+<!-- 35 -->
+<section class="slide" id="graph" data-title="Graph theory on our data">
+  <h2>Our network, and the threshold problem</h2>
+  <div class="grow" data-widget="graph"></div>
+  <div class="src">Density thresholding: Garrison et al. 2015 NeuroImage 118:651 · small-world σ: Humphries &amp; Gurney 2008 PLoS One 3:e0002051 (vs 20 random graphs of equal density) · metrics as in BCT / networkx · computed live</div>
+  <aside class="notes">Slide the density: every metric moves. Never report one threshold; report curves. Switch naive ↔ pre-whitened: the network changes completely, so the preprocessing is part of the result. With 20 channels over motor cortex, claims about 'whole-brain' networks are out of reach.</aside>
+</section>
+
+<!-- 36 -->
+<section class="slide" id="q4" data-title="Quiz: network claims">
+  <div class="kicker">Quiz</div><h2>20 channels over motor cortex, one threshold, naive correlations. Which claim is defensible?</h2>
+  <div class="quiz"><div class="opts">
+    <button class="opt">"tapping reorganises whole-brain networks"</button><button class="opt">"global efficiency was 0.52 (density 20%)"</button>
+    <button class="opt" data-correct>"left–right motor coupling, pre-whitened, was stable across densities 10–40%"</button><button class="opt">"channel S3–D2 is a hub"</button></div>
+    <p class="why">Local claims, robust across thresholds, after removing autocorrelation and systemic signals. Coverage limits what "network" can mean.</p></div>
+  <div class="src">Garrison et al. 2015 · Santosa et al. 2017 · Yücel et al. 2021</div>
+</section>
+
+<!-- 37 -->
+<section class="slide" id="report" data-title="Reporting">
+  <h2>Report it so others can reproduce it</h2>
+  <div class="grid2 grow" style="align-content:start">
+    <div class="card"><h3>Acquisition</h3><ul class="check"><li>device, wavelengths, sampling rate</li><li>montage figure + short channels</li><li>cap placement &amp; signal-quality criteria</li></ul></div>
+    <div class="card"><h3>Pre-processing</h3><ul class="check"><li>every step in order, with parameters</li><li>ppf / DPF, filter cut-offs, motion method</li><li>channels and trials excluded, and why</li></ul></div>
+    <div class="card"><h3>Statistics</h3><ul class="check"><li>model, noise model, contrasts</li><li>multiple-comparison correction</li><li>HbO and HbR both reported</li></ul></div>
+    <div class="card"><h3>Sharing</h3><ul class="check"><li>code + settings file</li><li>SNIRF / BIDS data where consent allows</li><li>pre-registered windows &amp; thresholds</li></ul></div>
+  </div>
+  <div class="src">Yücel et al. 2021 Neurophotonics 8:012101 (best-practice checklist) · BIDS-NIRS extension, bids-specification.readthedocs.io · Pinti et al. 2019</div>
+</section>
+
+<!-- 38 -->
+<section class="slide" id="hands2" data-title="Hands-on 2 / homework">
+  <div class="kicker">Hands-on 2 · then homework</div><h2>Make it yours</h2>
+  <div class="row grow">
+    <ol class="grow" style="font-size:27px;line-height:1.5">
+      <li>Run the notebook on <b>your</b> Session 1 recording. How many channels pass SCI ≥ 0.5?</li>
+      <li>Turn TDDR off. How do the block averages change?</li>
+      <li>GLM with vs without short-channel regressors: which channels lose significance?</li>
+      <li>Homer3 with ppf = [6 6]: do β values now match MNE?</li>
+      <li>Connectivity on the 2-min resting baseline vs task residuals: is the structure stable?</li>
+      <li>Global efficiency across densities 0.1–0.4 for left vs right tapping.</li></ol>
+    <div data-widget="timer" data-min="15" style="width:560px"></div></div>
+  <div class="src">Exercises designed for this tutorial · solutions follow from session2/python and session2/matlab</div>
+</section>
+
+<!-- 39 -->
+<section class="slide" id="recap" data-title="Take-home">
+  <div class="kicker">Take-home</div><h2>Six things to remember: answer, then click</h2>
+  <div class="flips grow" style="align-content:start"><div class="flip"><div class="q"><b class="n">01</b>Which file do you analyse and share?</div><div class="a"><div>The <b>.snirf</b>: MNE, Homer3 and most tools read it. Keep raw files untouched.</div></div></div><div class="flip"><div class="q"><b class="n">02</b>First thing after loading?</div><div class="a"><div><b>Look</b>: raw traces, heartbeat in both wavelengths, triggers per condition, SCI.</div></div></div><div class="flip"><div class="q"><b class="n">03</b>Homer3 ppf = 1, MNE ppf = 6. So what?</div><div class="a"><div>Concentrations differ <b>6×</b>. Report ppf/DPF; match them before comparing tools.</div></div></div><div class="flip"><div class="q"><b class="n">04</b>Why short channels?</div><div class="a"><div>They see scalp and systemic signals only. Regress them out (short_channel_regression, or hmrR_GLM's short-separation regressors).</div></div></div><div class="flip"><div class="q"><b class="n">05</b>Block average or GLM?</div><div class="a"><div>The <b>GLM</b> handles overlap, drift and short channels; AR pre-whitening keeps its t-values honest.</div></div></div><div class="flip"><div class="q"><b class="n">06</b>Biggest connectivity pitfall?</div><div class="a"><div>Task and systemic physiology inflate correlations. Regress the task, pre-whiten, check several thresholds.</div></div></div></div>
+  <div class="src">Summary of this session</div>
+  <aside class="notes">Read a question, let the room answer, then click to flip. Good closing energy check before Q&amp;A.</aside>
+</section>
+
+<section class="slide" id="refs" data-title="Resources">
+  <h2>Resources &amp; references</h2>
+  <div class="grid2 grow small" style="align-content:start;gap:10px 40px">
+    <p><b>Software</b>: Homer3 github.com/BUNPC/Homer3 · MNE-NIRS mne.tools/mne-nirs · BCT sites.google.com/site/bctnet · NIRS Brain AnalyzIR github.com/huppertt/nirs-toolbox · QT-NIRS github.com/lpollonini/qt-nirs</p>
+    <p>Pinti P. et al. (2019) Current status and issues regarding pre-processing of fNIRS. <i>Front Hum Neurosci</i> 12:505</p>
+    <p>Yücel M.A. et al. (2021) Best practices for fNIRS publications. <i>Neurophotonics</i> 8:012101</p>
+    <p>Huppert T.J. et al. (2009) HomER. <i>Appl Opt</i> 48:D280 · Luke R. et al. (2021) MNE-NIRS. <i>Neurophotonics</i> 8:025008</p>
+    <p>Fishburn F.A. et al. (2019) TDDR. <i>NeuroImage</i> 184:171 · Di Lorenzo R. et al. (2019) <i>NeuroImage</i> 200:511</p>
+    <p>Barker J.W. et al. (2013) AR-IRLS. <i>Biomed Opt Express</i> 4:1366 · Huppert T.J. (2016) <i>Neurophotonics</i> 3:010401</p>
+    <p>Santosa H. et al. (2017) Resting-state connectivity false discovery. <i>J Biomed Opt</i> 22:055002</p>
+    <p>Rubinov M. &amp; Sporns O. (2010) Complex network measures. <i>NeuroImage</i> 52:1059</p>
+    <p>Garrison K.A. et al. (2015) (In)stability of network measures. <i>NeuroImage</i> 118:651</p>
+    <p>Tachtsidis I. &amp; Scholkmann F. (2016) False positives and negatives in fNIRS. <i>Neurophotonics</i> 3:031405</p>
+    <p>Farahani F.V. et al. (2019) Graph theory in brain networks: a systematic review. <i>Front Neurosci</i> 13:585</p>
+    <p>Zhu Y. et al. (2020) fNIRS recommendations for HF/E research. <i>Human Factors</i> (doi 10.1177/0018720819845275)</p>
+  </div>
+  <div class="src">Compiled for this tutorial; PDFs of most papers are in other_suggested_readings/</div>
+</section>
+
+<!-- 40 -->
+<section class="slide" id="end" data-title="Questions">
+  <div style="margin-top:220px"><h1>Questions?</h1><p class="lead">Slides, notebook, MATLAB scripts and handouts are in the shared folder. This page works offline: open session2.html in any browser.</p></div>
+  <div class="src">Session 2 · fNIRS hands-on tutorial</div>
+</section>
+
+</div></div>
+</body>
+</html>
