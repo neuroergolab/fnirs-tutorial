@@ -47,6 +47,24 @@
       <span class="tag">Open slides →</span></a>
   </div>
 
+  <h2>Analysis notebook and data</h2>
+  <div class="grid">
+    <a class="card" href="notebook/fnirs_mne_tutorial.ipynb">
+      <div class="num">.ipynb</div><h3>MNE-Python, end to end</h3>
+      <p>The Session 2 pipeline on the public MNE fNIRS motor dataset: quality, TDDR, short-channel regression, GLM, connectivity and graph metrics.</p>
+      <span class="tag">notebook/fnirs_mne_tutorial.ipynb</span></a>
+    <a class="card" href="data/MNE-fNIRS-motor-data/Participant-1/NIRS-2019-11-02_002.snirf" download>
+      <div class="num">.snirf</div><h3>Sample data for Homer3</h3>
+      <p>The MNE motor recording ships as NIRx files only, which Homer3 can't open. This is the same recording as SNIRF (11 MB), already in the cloned repo. In MATLAB, <code>cd</code> to its folder and type <code>Homer3</code>, or run <code>matlab/homer3_tutorial.m</code>.</p>
+      <span class="tag">data/MNE-fNIRS-motor-data/Participant-1/ · download ↓</span></a>
+  </div>
+  <ul class="tips">
+    <li>Get everything: <kbd>git clone https://github.com/nimRobotics/fnirs-tutorial.git</kbd> (keep the folder layout as it is).</li>
+    <li>Set up with <a href="https://docs.astral.sh/uv/">uv</a>: in the <code>notebook</code> folder run <kbd>uv sync</kbd> then <kbd>uv run jupyter lab</kbd>.</li>
+    <li>See <code>notebook/README.md</code> for installing uv and swapping in your own Aurora recording.</li>
+    <li>Homer3 (MATLAB): <code>matlab/homer3_tutorial.m</code> runs the same pipeline on the sample SNIRF; <code>matlab/homer3_connectivity.m</code> adds connectivity and graph metrics (needs the Brain Connectivity Toolbox).</li>
+  </ul>
+
   <h2>Using the slides</h2>
   <ul class="tips">
     <li><kbd>←</kbd> <kbd>→</kbd> move · <kbd>F</kbd> full screen · <kbd>S</kbd> speaker notes · <kbd>?</kbd> all keys</li>

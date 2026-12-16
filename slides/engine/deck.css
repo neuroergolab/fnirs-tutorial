@@ -187,3 +187,6 @@ table.t.tight td { font-size: 24px; } table.t.tight td.mono { font-size: 21px; }
 .ruled .check li { font-size: 29px; padding: 9px 0; }
 .check.lg li { font-size: 32px; padding: 13px 0; } .check.lg li::before { width: 30px; height: 30px; margin-top: 6px; }
 .dark .ruled > div { border-color: #eef0f4; }
+/* equation parameter key (MBLL slide) */
+.eqkey td { padding: 3px 12px 3px 0; vertical-align: top; border-top: 1px solid var(--line); }
+.eqkey td.mono { white-space: nowrap; font-weight: 700; }

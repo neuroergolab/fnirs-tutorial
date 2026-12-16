@@ -1,4 +1,4 @@
-/* Shared extras for both decks: topic bar, click-to-reveal recap cards, live title visual, jumps into the Homer3 simulator */
+/* Shared extras for both decks: topic bar, click-to-reveal recap cards, live title visual, links to the Homer3 simulator */
 (function () {
   // topic bar: every section across the top, sized by its slide count; click to jump; the fills are the progress bar
   const buildBar = () => {
@@ -26,7 +26,13 @@
 
   // recap cards: click to reveal
   document.addEventListener("click", (e) => { const f = e.target.closest(".flip"); if (f) f.classList.toggle("on");
-    const h = e.target.closest("[data-hstep]"); if (h) { Deck.goId("homergui"); setTimeout(() => { const w = document.querySelector('[data-widget="homergui"]'); w && w.homer && w.homer.goStep(+h.dataset.hstep); }, 400); } });
+    const h = e.target.closest("[data-hstep],[data-hsim]"); if (h) Deck.openHomerSim(h.dataset.hstep); });
+
+  // The Homer3 GUI simulator lives in its own tab (homer3_sim.html). Every link reuses that one tab; with a step,
+  // only the URL hash changes, so the tab jumps to that tour step without reloading and keeps the student's work.
+  Deck.openHomerSim = (step) => {
+    const url = "homer3_sim.html" + (step !== undefined ? `#step=${step}&t=${Date.now()}` : "");
+    const w = window.open(url, "homer3sim"); if (w) w.focus(); };
 
   // live title visual: the real recording, replayed fast on the montage
   Deck.widget("hero", { init(el) { const P = window.PIPE; if (!P) return; el.innerHTML = '<canvas style="width:100%;height:100%"></canvas>'; const cv = el.querySelector("canvas"), hb = P.hbF().map((h) => h.hbo);

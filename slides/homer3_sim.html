@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Homer3 GUI simulator · fNIRS Session 2</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="engine/deck.css">
+<style>
+  /* deck.css styles the 1920×1080 slide stage; this page is a normal, full-window app */
+  html, body { height: 100%; overflow: hidden; background: var(--paper); }
+  body { display: flex; flex-direction: column; }
+  header { display: flex; align-items: baseline; gap: 18px; padding: 10px 18px 6px; }
+  header h1 { font: 700 24px var(--head); margin: 0; color: var(--ink); }
+  header .k { font: 700 13px var(--body); letter-spacing: 2px; text-transform: uppercase; color: var(--amber); }
+  header .hint { margin-left: auto; font: 14px var(--body); color: var(--muted); }
+  #sim { flex: 1; min-height: 0; margin: 0 18px; }
+  footer { padding: 6px 18px 10px; font: 13px var(--body); color: var(--muted); }
+  #loading { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; font: 20px var(--body); color: var(--muted); }
+</style>
+<script>
+  // Minimal stand-in for the slide engine: the simulator only needs Deck.widget to register itself.
+  window.Deck = { widgets: {}, scale: 1, widget(name, def) { this.widgets[name] = def; } };
+</script>
+<script src="engine/viz.js"></script>
+<script src="data/s2_data.js"></script>
+<script src="data/extinction.js"></script>
+<script src="engine/pipeline.js"></script>
+<script src="engine/s2homer.js"></script>
+</head>
+<body>
+<div id="loading">Loading the recording…</div>
+<header>
+  <span class="k">fNIRS · Session 2</span>
+  <h1>Homer3 GUI simulator</h1>
+  <span class="hint">Follow the tour bar at the bottom (◀ ▶, <b>Show me</b>) or click freely. Keep this tab open: the slides send you to the right step.</span>
+</header>
+<div id="sim"></div>
+<footer>Schematic re-creation for teaching, not Homer3 itself; no screenshots. Menu, control and function names: Homer3 wiki (github.com/BUNPC/Homer3/wiki).
+  Computed live on the MNE fNIRS motor dataset. Simplified: spline-style correction, GLM ≈ short-channel regression + drift removal + averaging, Wavelet/PCA not run.</footer>
+<script>
+  (function () {
+    const el = document.getElementById("sim"), def = Deck.widgets.homergui;
+    def.init(el);
+    def.enter && def.enter(el);
+    document.getElementById("loading").remove();
+
+    // homer3_sim.html#step=N jumps to tour step N (0-based, as the slides' data-hstep buttons use).
+    // Changing only the hash keeps this page (and the student's work in it) alive.
+    const goHash = () => { const m = location.hash.match(/step=(\d+)/); if (m && el.homer) el.homer.goStep(+m[1]); };
+    window.addEventListener("hashchange", goHash);
+    goHash();
+  })();
+</script>
+</body>
+</html>

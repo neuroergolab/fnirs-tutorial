@@ -1,0 +1,7 @@
+.DS_Store
+.venv/
+notebook/outputs/
+.ipynb_checkpoints/
+__pycache__/
+matlab/outputs/
+derivatives/

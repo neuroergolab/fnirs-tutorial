@@ -203,11 +203,19 @@
       <div class="ctl"><label>λ₁ <input type="range" data-r="l1" min="650" max="950" step="5" value="760"><output></output></label><label>λ₂ <input type="range" data-r="l2" min="650" max="950" step="5" value="850"><output></output></label></div>
       <div class="readout" data-r="cond"></div></div>
       <div class="col grow"><div class="card" style="font-size:26px"><div class="mono" style="font-size:24px">ΔOD(λ) = [ε<sub>HbO</sub>(λ)·Δ[HbO] + ε<sub>HbR</sub>(λ)·Δ[HbR]] · d · ppf</div>
+      <table class="eqkey" style="font-size:17px;line-height:1.25;margin-top:8px;border-collapse:collapse">
+        <tr><td class="mono">ΔOD(λ)</td><td>change in optical density at wavelength λ: what we <b>measure</b> (unitless)</td></tr>
+        <tr><td class="mono">λ</td><td>wavelength (760, 850 nm): one equation each → 2 equations, 2 unknowns</td></tr>
+        <tr><td class="mono">ε<sub>HbO</sub>, ε<sub>HbR</sub></td><td>extinction coefficients: how strongly HbO / HbR absorb at λ (curves, left)</td></tr>
+        <tr><td class="mono">Δ[HbO], Δ[HbR]</td><td>concentration changes: the two <b>unknowns</b> we solve for (µM)</td></tr>
+        <tr><td class="mono">d</td><td>source–detector distance (mm)</td></tr>
+        <tr><td class="mono">ppf</td><td>DPF (light scatters: path ≈ 6 × d) × partial volume (share in brain)</td></tr>
+      </table>
       <div class="ctl" style="margin-top:14px"><label>ΔOD(λ₁) ×10⁻³ <input type="range" data-r="o1" min="-20" max="20" step="0.5" value="4"><output></output></label>
       <label>ΔOD(λ₂) ×10⁻³ <input type="range" data-r="o2" min="-20" max="20" step="0.5" value="8"><output></output></label>
       <label>distance d (mm) <input type="range" data-r="d" min="10" max="50" step="1" value="30"><output></output></label>
-      <label>ppf <input type="range" data-r="ppf" min="1" max="8" step="0.5" value="6"><output></output></label></div>
-      <div class="ctl" style="margin-top:10px"><button class="btn" data-ppf="1">Homer3 default ppf = 1</button><button class="btn" data-ppf="6">MNE default ppf = 6</button></div></div>
+      <label>ppf <input type="range" data-r="ppf" min="1" max="8" step="0.5" value="6"><output></output></label>
+      <button class="btn" data-ppf="1" style="font-size:19px;padding:6px 14px">Homer3: 1</button><button class="btn" data-ppf="6" style="font-size:19px;padding:6px 14px">MNE: 6</button></div></div>
       <div class="grid2" style="gap:20px"><div class="card"><div class="muted small">Δ[HbO]</div><div class="big hbo-t" data-r="hbo" style="font-size:64px;white-space:nowrap"></div></div><div class="card"><div class="muted small">Δ[HbR]</div><div class="big hbr-t" data-r="hbr" style="font-size:64px;white-space:nowrap"></div></div></div>
       <p class="small muted" data-r="note"></p></div></div>`;
     const spec = new V.Plot($(el, '[data-r="spec"]'), { pad: [96, 20, 30, 60] });
@@ -288,7 +296,7 @@
       <label>channel <select data-r="ch">${longOpts(DEF)}</select></label></div>
       <div class="row grow" style="gap:22px"><div class="plotbox" style="width:330px"><canvas class="plot" data-r="dm"></canvas></div>
       <div class="col grow" style="gap:14px"><div class="plotbox" style="height:290px"><canvas class="plot" data-r="fit"></canvas></div><div class="row grow" style="gap:16px">
-      <div class="plotbox grow"><canvas class="plot" data-r="t1"></canvas></div><div class="plotbox grow"><canvas class="plot" data-r="t2"></canvas></div><div class="plotbox grow"><canvas class="plot" data-r="t3"></canvas></div><div class="col" style="width:330px;gap:6px"><div class="card readout small" data-r="tab" style="padding:16px 18px"></div><span class="hint">maps: HbO t-values, red +, blue −</span></div></div></div></div></div>`;
+      <div class="plotbox grow"><canvas class="plot" data-r="t1"></canvas></div><div class="plotbox grow"><canvas class="plot" data-r="t2"></canvas></div><div class="plotbox grow"><canvas class="plot" data-r="t3"></canvas></div><div class="col" style="width:330px;gap:6px"><div class="card readout small" data-r="tab" style="padding:16px 18px"></div></div></div></div></div></div>`;
     const st = { hrfPeak: 5, shortReg: true, noise: "ar" }, fit = new V.Plot($(el, '[data-r="fit"]'), { pad: [80, 20, 34, 56] });
     const draw = V.raf(() => { const pi = +$(el, '[data-r="ch"]').value, r = P.glm(pi, "hbo", st), dm = P.design(st), y = P.hb()[pi].hbo;
       // design matrix image

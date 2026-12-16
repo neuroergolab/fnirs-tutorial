@@ -11,7 +11,7 @@
 <script src="data/extinction.js"></script>
 <script src="engine/pipeline.js"></script>
 <script src="engine/s2widgets.js"></script>
-<script src="engine/s2homer.js"></script>
+<script src="engine/s2glm.js"></script>
 <script src="engine/extras.js"></script>
 <style>
   .map { display: flex; gap: 10px; align-items: stretch; margin-top: 10px; }
@@ -47,7 +47,7 @@
     <div class="st" data-goto="mbll">MBLL<small>OD → Hb</small></div><span class="ar">→</span>
     <div class="st" data-goto="filter">Filter<small>band-pass</small></div><span class="ar">→</span>
     <div class="st" data-goto="blockavg">Average<small>epochs</small></div><span class="ar">→</span>
-    <div class="st" data-goto="glm">GLM<small>β, t</small></div><span class="ar">→</span>
+    <div class="st" data-goto="glmwhy">GLM<small>β, t</small></div><span class="ar">→</span>
     <div class="st" data-goto="metrics">Metrics<small>export</small></div><span class="ar">→</span>
     <div class="st" data-goto="conn">Networks<small>connectivity, graphs</small></div>
   </div>
@@ -67,9 +67,10 @@
     <div class="tabset grow">
       <div class="tabs"><button class="on">Python</button><button>MATLAB / Homer3</button></div>
       <div class="pane on"><pre class="code" data-lang="sh">
-python -m venv .venv &amp;&amp; source .venv/bin/activate
-pip install -r session2/python/requirements.txt
-jupyter lab session2/python/fnirs_mne_tutorial.ipynb
+# install uv once: docs.astral.sh/uv
+cd session2/python
+uv sync                 # .venv with the locked packages
+uv run jupyter lab fnirs_mne_tutorial.ipynb
 # first cell downloads the example data (~18 MB)</pre></div>
       <div class="pane"><pre class="code" data-lang="m">
 % 1. download Homer3: github.com/BUNPC/Homer3
@@ -88,6 +89,42 @@ edit session2/matlab/homer3_tutorial.m</pre></div>
     <div class="card" style="padding:14px 20px;border-color:var(--amber)"><h3>Route C · Homer3 GUI</h3><p class="small">MATLAB only to launch it: <span class="mono">setpaths</span>, <span class="mono">Homer3</span>. Everything else by clicks (section 03).</p></div></div>
   <div class="src">Homer3: github.com/BUNPC/Homer3 (Huppert et al. 2009 Appl Opt 48:D280) · MNE-NIRS: mne.tools/mne-nirs (Luke et al. 2021 Neurophotonics 8:025008) · BCT: sites.google.com/site/bctnet</div>
   <aside class="notes">Helpers walk the room. Anyone stuck follows along on the slides: every step is visible here.</aside>
+</section>
+
+<!-- 3b -->
+<section class="slide" id="getdata" data-title="Get the sample data">
+  <h2>Get the sample data: pick one route</h2>
+  <div class="grid3" style="grid-template-columns:repeat(3,minmax(0,1fr));align-items:start;margin-top:10px">
+    <div class="card"><h3><span class="dot" style="background:var(--amber)"></span>A · Download in Python</h3>
+      <p class="small">The recording used on every slide today: 1 participant, finger tapping, NIRx NIRScout.</p>
+      <pre class="code" style="font-size:19px;margin-bottom:14px">
+import mne
+from mne.datasets import fnirs_motor
+path = fnirs_motor.data_path()
+raw = mne.io.read_raw_nirx(
+    path / "Participant-1")</pre>
+      <p class="small">Downloads about 18 MB once, to <span class="mono">~/mne_data/</span>. No browser? Get <span class="mono">osf.io/dj3eh</span> and unzip it there.</p></div>
+    <div class="card"><h3><span class="dot" style="background:var(--green)"></span>B · SNIRF file (Homer3)</h3>
+      <p class="small">The original download is NIRx files only, which Homer3 can't open. The course files add a <b>.snirf</b> of the same recording in the same folder.</p>
+      <pre class="code" style="font-size:19px;margin-bottom:14px">
+% MATLAB, Homer3 on the path
+cd data/MNE-fNIRS-motor-data/
+   Participant-1
+Homer3   % NIRS-2019-11-02_002.snirf</pre>
+      <p class="small">All 5 participants as .snirf (group step): github.com/rob-luke/BIDS-NIRS-Tapping.</p></div>
+    <div class="card" style="border-color:var(--amber)"><h3><span class="dot" style="background:var(--hbr)"></span>C · Your own recording</h3>
+      <p class="small">The Session 1 recording, exported from Aurora as <b>.snirf</b> (shared folder).</p>
+      <pre class="code" style="font-size:19px;margin-bottom:14px">
+# MNE
+raw = mne.io.read_raw_snirf(
+    "my_aurora.snirf")
+% Homer3
+acq = SnirfClass('my_aurora.snirf');</pre>
+      <p class="small">Every step works on it. The block lengths and trigger names will differ from the slides.</p></div>
+  </div>
+  <p class="small muted" style="margin-top:28px">No Python and no download? <span class="mono">homer3_tutorial.m</span> reads <span class="mono">Participant-1/NIRS-2019-11-02_002.snirf</span> by default. Ran the notebook? Step 20 also writes that .snirf into your downloaded folder.</p>
+  <div class="src">MNE fNIRS motor dataset: mne.datasets.fnirs_motor (OSF dj3eh) · BIDS-NIRS-Tapping, Luke &amp; McAlpine, github.com/rob-luke/BIDS-NIRS-Tapping · MNE-NIRS fnirs_motor_group</div>
+  <aside class="notes">Start the download now so it is done by the loading slide. Python people: route A. MATLAB-only people: route B: the SNIRF that sits next to the NIRx files in data/MNE-fNIRS-motor-data/Participant-1 (Homer3 can't open the NIRx files themselves). Open MATLAB, cd into that folder and type Homer3: it loads every .snirf in the current folder. Anyone with their Session 1 file can use it, but expect different triggers.</aside>
 </section>
 
 <!-- 4 -->
@@ -168,7 +205,7 @@ stim = acq.stim;             % one entry per condition
     <div class="card" style="width:540px"><h3>Check immediately</h3><ul class="check">
       <li>sampling rate (Aurora config)</li><li>number of channels and short channels</li><li>duration</li><li>triggers per condition: did every LSL marker arrive?</li><li>wavelengths 760 / 850 nm</li></ul></div>
   </div>
-  <div class="guiroute"><span class="k">Homer3 GUI</span><span class="p"><b>cd</b> to the data folder, type <b>Homer3</b> → Plot Type <b>Raw</b> → click channels on the probe. Stims show as coloured lines.</span><button class="btn" data-hstep="3">▶ show me in the GUI</button></div>
+  <div class="guiroute"><span class="k">Homer3 GUI</span><span class="p"><b>cd</b> to the data folder, type <b>Homer3</b> → Plot Type <b>Raw</b> → click channels on the probe. Stims show as coloured lines.</span><button class="btn" data-hstep="3">▶ show me in the GUI ↗</button></div>
   <div class="src">MNE tutorial "Preprocessing functional near-infrared spectroscopy (fNIRS) data" (mne.tools) · Homer3 wiki, github.com/BUNPC/Homer3/wiki</div>
 </section>
 
@@ -205,16 +242,27 @@ fnirs_motor/          <span class="c">← group</span>
 </section>
 
 <section class="slide" id="homergui" data-title="Homer3 GUI simulator">
-  <h2 style="font-size:52px;margin-bottom:6px">The Homer3 GUI, live: follow the tour or click freely</h2>
-  <div data-widget="homergui" style="height:820px"></div>
+  <h2 style="font-size:52px;margin-bottom:6px">The Homer3 GUI, live: a simulator in its own tab</h2>
+  <div class="row" style="margin-top:60px">
+    <div class="grow">
+      <p style="font-size:30px;margin-top:0">A clickable re-creation of the Homer3 window, running on the same finger-tapping recording as the rest of this deck.</p>
+      <ul style="font-size:28px;line-height:1.5">
+        <li>It opens in a <b>separate tab</b>: keep it open next to the slides and use it whenever you need it.</li>
+        <li>Follow the <b>tour bar</b> (◀ ▶ and <b>Show me</b>) or click freely: menus, Edit Processing Stream, Edit Options, Calculate, Plot Probe, Export.</li>
+        <li>Every <b>▶ show me in the GUI ↗</b> button in this deck jumps that tab to the matching step.</li>
+      </ul>
+      <p style="margin-top:34px"><button class="btn primary" data-hsim style="font-size:32px;padding:16px 34px">Open the Homer3 simulator ↗</button>
+        <button class="btn" data-hstep="0" style="font-size:28px;padding:14px 28px;margin-left:14px">Start the tour at step 1 ↗</button></p>
+    </div>
+  </div>
   <div class="src">Schematic re-creation for teaching, not Homer3 itself; no screenshots. Menu, control and function names: Homer3 wiki (github.com/BUNPC/Homer3/wiki). Computed live on the MNE fNIRS motor dataset. Simplified: spline-style correction, GLM ≈ short-channel regression + drift removal + averaging, Wavelet/PCA not run.</div>
-  <aside class="notes">Use the tour bar: ▶ moves on, 'Show me' performs the step. Good moments: (1) Cancel/OK on the .cfg prompt; (2) Edit Processing Stream: load '+ pruning &amp; motion'; (3) Edit Options: point at ppf 1 1 and dRange 1e4 1e7; with the original dRange Calculate prunes every channel, a real NIRx pitfall; (4) Edit Stimulus: toggle a stim, close without Save to file, Calculate: nothing changes. Then save and Calculate again. Let a volunteer drive.</aside>
+  <aside class="notes">Use the tour bar: ▶ moves on, 'Show me' performs the step. Good moments: (1) Cancel/OK on the .cfg prompt; (2) Edit Processing Stream: load '+ pruning &amp; motion'; (3) Edit Options: point at ppf 1 1 and dRange 1e4 1e7; with the original dRange Calculate prunes every channel, a real NIRx pitfall; (4) Edit Stimulus: toggle a stim, close without Save to file, Calculate: nothing changes. Then save and Calculate again. Let a volunteer drive. The simulator is homer3_sim.html: it opens in its own tab (one tab, reused by every link), so put it on the second screen or switch to it with Ctrl/Cmd+Tab.</aside>
 </section>
 
 <section class="slide" id="homermap" data-title="Homer3 GUI cheat sheet">
   <h2>Homer3 GUI cheat sheet</h2>
   <table class="t tight" style="font-size:20px">
-    <tr><th>Task</th><th>In the GUI</th><th>Script equivalent</th><th></th></tr>
+    <tr><th>Task</th><th>In the GUI</th><th>Script equivalent</th><th title="opens the step in the simulator tab">sim ↗</th></tr>
     <tr><td>Launch &amp; load</td><td><span class="mono">setpaths</span>, then <span class="mono">Homer3</span> in the data folder</td><td class="mono">SnirfClass('f.snirf')</td><td><button class="btn" data-hstep="0">▶</button></td></tr>
     <tr><td>Look at raw data</td><td>Plot Type <b>Raw</b> · wavelength list · click channels on the probe</td><td class="mono">acq.data</td><td><button class="btn" data-hstep="3">▶</button></td></tr>
     <tr><td>Build the stream</td><td><b>Tools → Edit Processing Stream</b> · Add · Up/Down · Save (.cfg)</td><td>call functions in order</td><td><button class="btn" data-hstep="4">▶</button></td></tr>
@@ -247,7 +295,7 @@ fnirs_motor/          <span class="c">← group</span>
   <h2>Quality: do both wavelengths see the heartbeat?</h2>
   <div class="pipebar" data-widget="pipebar"></div>
   <div class="grow" data-widget="sci"></div>
-  <div class="guiroute"><span class="k">Homer3 GUI</span><span class="p">add <b>hmrR_PruneChannels</b> to the stream (Edit Options: dRange, SNRthresh, SDrange) → Calculate → Plot Probe: <b>show Hidden Measurements</b> draws pruned channels dashed.</span><button class="btn" data-hstep="10">▶ show me in the GUI</button></div>
+  <div class="guiroute"><span class="k">Homer3 GUI</span><span class="p">add <b>hmrR_PruneChannels</b> to the stream (Edit Options: dRange, SNRthresh, SDrange) → Calculate → Plot Probe: <b>show Hidden Measurements</b> draws pruned channels dashed.</span><button class="btn" data-hstep="10">▶ show me in the GUI ↗</button></div>
   <div class="src">Scalp coupling index: Pollonini et al. 2016 Biomed Opt Express 7:5104; QT-NIRS (Hernandez &amp; Pollonini 2020) · MNE scalp_coupling_index · data: MNE fNIRS motor dataset</div>
   <aside class="notes">This recording is clean: no channel below 0.5. Drag the threshold up to 0.8 to see which channels would go. Homer3's hmrR_PruneChannels uses intensity range and SNR instead: and its default dRange [1e4 1e7] assumes arbitrary units, while NIRSport2 data are in volts. Set dRange for your device or every channel is pruned.</aside>
 </section>
@@ -305,7 +353,7 @@ dod = hmrR_Intensity2OD(I);
 dod = hmrR_MotionCorrectSpline(dod, mlAct, tIncCh, 0.99, 1);
 dod = hmrR_MotionCorrectWavelet(dod, [], mlAct, 1.5, 1);</pre></div></div>
   </div>
-  <div class="guiroute"><span class="k">Homer3 GUI</span><span class="p">Edit Processing Stream: <b>hmrR_MotionArtifactByChannel</b> then <b>hmrR_MotionCorrectSpline</b> (or Wavelet) · <b>Show Excluded by Chan</b> shades what was flagged.</span><button class="btn" data-hstep="8">▶ show me in the GUI</button></div>
+  <div class="guiroute"><span class="k">Homer3 GUI</span><span class="p">Edit Processing Stream: <b>hmrR_MotionArtifactByChannel</b> then <b>hmrR_MotionCorrectSpline</b> (or Wavelet) · <b>Show Excluded by Chan</b> shades what was flagged.</span><button class="btn" data-hstep="8">▶ show me in the GUI ↗</button></div>
   <div class="src">Cooper et al. 2012 Front Neurosci 6:147 · Brigadoi et al. 2014 NeuroImage 85:181 · Di Lorenzo et al. 2019 NeuroImage 200:511 · Fishburn et al. 2019 · Homer3 UserFunctions</div>
   <aside class="notes">Always correct on optical density, before the MBLL.</aside>
 </section>
@@ -363,8 +411,8 @@ dod = hmrR_MotionCorrectWavelet(dod, [], mlAct, 1.5, 1);
 dod = hmrR_BandpassFilt(dod, 0.01, 0.5);
 dc  = hmrR_OD2Conc(dod, prb, [6 6]);   % match MNE</pre></div>
   </div>
-  <div class="guiroute"><span class="k">Homer3 GUI</span><span class="p">Tools → <b>Edit Processing Stream</b>: build this chain from the Registry (Add, Up/Down) → <b>Save</b> as a .cfg → <b>Edit Options</b> for every number above → <b>Calculate</b>.</span><button class="btn" data-hstep="4">▶ show me in the GUI</button></div>
-  <div class="src">session2/python/fnirs_mne_tutorial.py and session2/matlab/homer3_tutorial.m (this tutorial) · MNE-NIRS 0.7 · Homer3 master</div>
+  <div class="guiroute"><span class="k">Homer3 GUI</span><span class="p">Tools → <b>Edit Processing Stream</b>: build this chain from the Registry (Add, Up/Down) → <b>Save</b> as a .cfg → <b>Edit Options</b> for every number above → <b>Calculate</b>.</span><button class="btn" data-hstep="4">▶ show me in the GUI ↗</button></div>
+  <div class="src">session2/python/fnirs_mne_tutorial.ipynb and session2/matlab/homer3_tutorial.m (this tutorial) · MNE-NIRS 0.7 · Homer3 master</div>
   <aside class="notes">Point at the order: OD → quality → motion → short channels → MBLL → filter. Homer3 filters in OD space; MNE in concentration. Both are fine; be consistent.</aside>
 </section>
 
@@ -394,44 +442,273 @@ dc  = hmrR_OD2Conc(dod, prb, [6 6]);   % match MNE</pre></div>
   <aside class="notes">Right tapping, left hemisphere S1–D1: HbO up, HbR down, peak ~5–7 s. Now click a right-hemisphere channel: smaller. Move the map time slider from 0 to 10 s: the left motor cortex lights up for right-hand tapping. Control: flat. Tick single trials: this is why we average.</aside>
 </section>
 
+<!-- GLM, step by step: built from first principles for people who have never used one -->
+<section class="slide" id="glmwhy" data-title="What is a GLM?">
+  <div class="kicker">The GLM, step by step · start here</div>
+  <h2>The GLM in one idea: un-mix the signal</h2>
+  <div class="row grow" style="gap:40px">
+    <div class="col" style="width:560px;gap:16px">
+      <p style="font-size:26px">What you record is a <b>mix</b>: a little brain response, a lot of slow drift, some scalp signal, plus noise.</p>
+      <p style="font-size:26px">You know the <b>shape</b> of each ingredient (left, faint). You don't know <b>how much</b> of each is in the mix.</p>
+      <p style="font-size:26px">The GLM finds the amounts. Each amount is called a <b>β</b> (“beta”). <b>β₁ is your answer</b>: how much brain response is in the signal.</p>
+      <div class="card" style="padding:14px 20px"><div class="mono" style="font-size:21px;line-height:1.55">signal = β₁·<span class="hbo-t">response</span> + β₂·drift<br>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;+ β₃·scalp + noise</div></div>
+      <p style="font-size:24px"><b>Try it</b>: move the sliders until the black line covers the grey one. Then press <b>▶ GLM</b>: it does the same thing exactly, in one step.</p>
+    </div>
+    <div class="grow" data-widget="glmmix"></div>
+  </div>
+  <div class="src">Toy data generated in the page: a hidden recipe of three ingredients plus noise · the GLM's answer is ordinary least squares · Friston et al. 1995 Hum Brain Mapp 2:189 · Poldrack, Mumford &amp; Nichols 2011, Handbook of fMRI Data Analysis, ch. 5 · Huppert 2016 Neurophotonics 3:010401</div>
+  <aside class="notes">This is the one idea to take home; everything after it is detail. The grey line is what the device records. The three faint lines are the ingredient shapes, and we know them in advance: the brain response because we know when the person tapped, the drift because it is slow, the scalp signal from the short channels. What we don't know is how much of each is in the grey line. Ask a volunteer to move the three sliders until the black line covers the grey one; the mismatch number goes down and 'explains %' goes up. It takes a while and it never gets perfect. Then press '▶ GLM': the sliders glide straight to the answer and the readout reveals the hidden recipe the page used to build the signal. The GLM recovered it. Press 'new hidden recipe' and do it again. Say: in a real analysis the amounts are called β, and β₁, the amount of brain response, is the number we test. The drift and scalp amounts we throw away; they are only there so their signal doesn't get mistaken for brain response. Next slide: how the computer finds the best amounts.</aside>
+</section>
+
+<section class="slide" id="glmls" data-title="GLM: least squares">
+  <div class="kicker">The GLM, step by step · how the button works</div>
+  <h2>How the GLM finds β: the smallest total error</h2>
+  <div class="row grow" style="gap:40px">
+    <div class="col" style="width:540px;gap:16px">
+      <p style="font-size:25px">One ingredient for now. At every moment you have two numbers: the <b>prediction</b> x (red shape) and the <b>measurement</b> y (dot).</p>
+      <p style="font-size:25px">Put those pairs on a scatter plot (right): each dot is <b>one moment in time</b>. Hover the left plot to see which.</p>
+      <p style="font-size:25px">The model is a line through them: <span class="mono">y = β·x</span>. <b>β is its slope.</b></p>
+      <p style="font-size:25px"><b>Least squares</b>: choose the β that makes the amber errors, squared and added up, as small as possible. There is exactly one such β and a formula finds it instantly.</p>
+      <p class="small muted">With 3 ingredients (or 35) it is the same idea in more dimensions. You never do it by hand.</p>
+    </div>
+    <div class="grow" data-widget="glmls"></div>
+  </div>
+  <div class="src">Toy data (true β = 0.6, plus noise) generated in the page · ordinary least squares through the origin: β = Σxy / Σx²</div>
+  <aside class="notes">This slide connects 'fitting a line' with 'fitting a time series'. Left: the same kind of picture as the previous slide, one ingredient only. Hover: the highlighted moment is one dot on the right. When the prediction is 0 (between blocks), the measurement scatters around 0; when the prediction is high (during the response), the measurement is high too. The slope of that cloud is β. Drag β: on the left the red curve grows and shrinks, on the right the line tilts; the amber errors are the same in both views. Press least squares. Why squared: so that positive and negative errors don't cancel, and big misses count more. Take-home: β is a slope, 'how much the measurement goes up per unit of predicted response'.</aside>
+</section>
+
+<section class="slide" id="glmhrf" data-title="GLM step 1: predicted response">
+  <div class="kicker">The GLM, step by step · 1 / 6</div>
+  <h2>Step 1: where the response's shape comes from</h2>
+  <div class="row grow" style="gap:40px">
+    <div class="col" style="width:600px;gap:14px">
+      <p style="font-size:25px">The red ingredient from the first slide. We build it from <b>when the task happened</b> and <b>how blood flow typically responds</b>.</p>
+      <p style="font-size:25px"><b>HRF</b> (haemodynamic response function): the typical HbO change after a brief burst of neural activity. It rises after ~2 s, peaks at ~5–6 s, and dips slightly (<i>undershoot</i>) around 15 s.</p>
+      <p style="font-size:25px"><b>Boxcar</b>: 1 while the task is on, 0 otherwise (from your triggers).</p>
+      <p style="font-size:25px"><b>Convolution (⊗)</b>: start an HRF at every moment the task is on and add them up. Result: the <b>predicted response</b>, called a <b>regressor</b>.</p>
+      <p style="font-size:25px">It peaks <i>after</i> the tapping: blood flow is slow. Two close blocks overlap and add up.</p>
+    </div>
+    <div class="grow" data-widget="glmhrf"></div>
+  </div>
+  <div class="src">Canonical double-gamma HRF as in SPM / nilearn (Friston et al. 1998 NeuroImage 7:30; Glover 1999 NeuroImage 9:416) · MNE-NIRS make_first_level_design_matrix(hrf_model="spm", stim_dur=5)</div>
+  <aside class="notes">Start with the defaults: 5 s of tapping, the grey dashed HRF, the red prediction. Note the response peaks AFTER the tapping stops: blood flow is slow. Drag the duration up to 20 s: the response turns into a plateau. Then set the second block to +8 s: the two dashed responses overlap and the solid line is their sum. A block average of these two blocks would mix them; the GLM knows exactly how much each contributes. Drag the HRF peak: real responses vary between people and regions, which is why some analyses fit extra basis functions (derivatives, FIR). For today: one canonical HRF.</aside>
+</section>
+
+<section class="slide" id="glmone" data-title="GLM step 2: β">
+  <div class="kicker">The GLM, step by step · 2 / 6</div>
+  <h2>Step 2: one ingredient, real data: β</h2>
+  <div class="row grow" style="gap:40px">
+    <div class="col" style="width:600px;gap:14px">
+      <p style="font-size:25px">Same as the last two slides, now on a real channel. <b>Grey</b>: its HbO. <b class="hbo">Red</b>: the predicted response × <b>β</b>.</p>
+      <p style="font-size:25px"><b>β is the size of the response.</b> Here the prediction peaks at 1, so β ≈ the peak HbO change in µM.</p>
+      <p style="font-size:25px">Least squares picks the β with the smallest squared error over the <i>whole</i> recording. R² stays at a few %: one response is small next to everything else, and that is normal.</p>
+      <p style="font-size:25px">Try <b>S1–D1</b> (left motor cortex): Right tapping gets the biggest β, Left a smaller one, Control ≈ 0.</p>
+      <p class="small muted">β's units depend on how the regressor is scaled (MNE's peaks at ~0.87; Homer3 uses its own basis) and on ppf. Compare β within one analysis, not across tools.</p>
+    </div>
+    <div class="grow" data-widget="glmone"></div>
+  </div>
+  <div class="src">Data: MNE fNIRS motor dataset, HbO band-passed 0.01–0.2 Hz for display (drift gone, Mayer waves damped) · regressor: 5 s boxcar ⊗ canonical HRF, scaled to peak 1 · β by ordinary least squares</div>
+  <aside class="notes">Leave β at 0: the red line is flat and explains nothing (R² = 0). Drag β up: the red bumps start to line up with the grey bumps in the dark-shaded blocks, and R² rises. Overshoot: R² drops again. Press the button: least squares. Then switch the condition to Control (β near zero) and Left (smaller). Switch to a right-hemisphere channel: now Left wins. Point out what R² says: one regressor explains only a few % of the signal; most of it is other stuff, which is the next slide. This slide used the filtered signal to keep it simple; the real GLM uses the unfiltered signal and models the drift instead.</aside>
+</section>
+
+<section class="slide" id="glmdesign" data-title="GLM step 3: design matrix">
+  <div class="kicker">The GLM, step by step · 3 / 6</div>
+  <h2>Step 3: all the ingredients at once: the design matrix</h2>
+  <div class="row grow" style="gap:40px">
+    <div class="col" style="width:600px;gap:12px">
+      <p style="font-size:24px">The <b>design matrix X</b> is the ingredient list from the first slide as a table: one column per ingredient, one row per time sample. All β are found <i>together</i>.</p>
+      <p style="font-size:24px"><b>Task columns</b> (Control, Left, Right): the β you care about.</p>
+      <p style="font-size:24px"><b>Nuisance columns</b>: <b>slow drift</b> (cosines covering everything slower than 0.005 Hz, i.e. 200 s) and <b>short channels</b> (scalp blood flow, breathing, Mayer waves). Their β are not interesting, but fitting them stops that signal leaking into the task β.</p>
+      <p style="font-size:24px"><b>Constant</b>: the baseline level.</p>
+      <p style="font-size:24px">Tick the boxes one at a time: the fit improves (R²) and the task β change.</p>
+      <p class="small muted">The GLM uses the <b>unfiltered</b> signal: drift is modelled, not filtered away.</p>
+    </div>
+    <div class="grow" data-widget="glmdesign"></div>
+  </div>
+  <div class="src">Columns as in MNE-NIRS make_first_level_design_matrix(drift_model="cosine", high_pass=0.005) + mean short-channel HbO/HbR (MNE-NIRS GLM tutorial) · fitted here by OLS on unfiltered HbO · Gagnon et al. 2011 NeuroImage 56:1362 (short-separation regressors)</div>
+  <aside class="notes">Start with only the task columns: the red model is almost flat compared with the huge slow wander of the grey signal, and R² is tiny. Tick drift: suddenly the model follows the slow wander and R² jumps. That is not brain activity, it is drift, and now it is accounted for. Tick short channels: R² rises again; that part was scalp blood flow and systemic physiology. Watch the task β as you tick. With task columns only, Control gets the biggest β of all on S1–D1: nonsense, because the slow drift happens to line up with the control blocks. Tick drift and it falls to about zero. Some of what looked like task response was really drift or scalp. That is the whole point of nuisance regressors. Note the number of columns: the drift alone needs dozens of cosines for a 50-min recording.</aside>
+</section>
+
+<section class="slide" id="glmse" data-title="GLM step 4: is β real?">
+  <div class="kicker">The GLM, step by step · 4 / 6 · part 1</div>
+  <h2>Step 4: is β real? Rerun the experiment</h2>
+  <div class="row grow" style="gap:40px">
+    <div class="col" style="width:560px;gap:14px">
+      <p style="font-size:25px">Noise is different every time, so if you ran the same experiment again you would get a slightly different <b>β</b>.</p>
+      <p style="font-size:25px">Press <b>rerun</b>: each grey dot is the β of one rerun. They <b>wobble</b> around the true value.</p>
+      <p style="font-size:25px"><b>SE</b> (standard error) = the size of that wobble. You only ever get one run, but the GLM <b>estimates</b> the wobble from how noisy that run is.</p>
+      <p style="font-size:25px"><b>t = β / SE</b>: how many wobbles β is away from zero. <b>|t| &gt; 1.96</b> (p &lt; 0.05): a run with no response rarely gets that far.</p>
+      <p style="font-size:24px">Switch to <b>no response</b>: β still wobbles, around 0, and ~5% of runs are “significant” by luck.</p>
+    </div>
+    <div class="grow" data-widget="glmse"></div>
+  </div>
+  <div class="src">Toy data generated in the page: 8 blocks, response of size 0.2 (or 0), white noise with SD 0.6 · β and SE by ordinary least squares (task + constant) · green band: true β ± 1.96·SE</div>
+  <aside class="notes">This is the slide that explains t and p without formulas. Press rerun a few times: the top plot shows one run, the bottom collects its β as a dot. After 'rerun × 50' the dots form a hill around the true β (green dashed line); its width is the SE. The red bar on top is what you get from a single run: β ± 1.96 SE, computed only from that run, and it covers the true value most of the time. Where is zero? With a real response of 0.2 the hill sits mostly right of zero, and around half to two-thirds of runs are significant: that is statistical power, and why more blocks or less noise help. Switch to 'no response': the hill is centred on zero, and about 1 run in 20 still crosses |t| = 1.96. That is the 5% false-positive rate p &lt; 0.05 promises. Step 5 shows that this promise only holds if the noise is modelled correctly.</aside>
+</section>
+
+<section class="slide" id="glmread" data-title="GLM step 4: β, SE, t, p">
+  <div class="kicker">The GLM, step by step · 4 / 6 · part 2</div>
+  <h2>Step 4: the real output: β, SE, t and p</h2>
+  <div class="row grow" style="gap:40px">
+    <div class="col" style="width:560px;gap:12px">
+      <p style="font-size:24px"><b>β</b>: size of the response (µM at its peak here). A real activation: HbO <b class="hbo">up</b>, HbR <b class="hbr">down</b>.</p>
+      <p style="font-size:24px"><b>SE</b>: the wobble of β (last slide). Error bars = β ± 1.96·SE, the 95% confidence interval.</p>
+      <p style="font-size:24px"><b>t = β / SE</b>: how many SEs β is away from zero. |t| ≥ 1.96 ↔ p &lt; 0.05.</p>
+      <p style="font-size:24px"><b>p</b>: how likely a β at least this large would be if there were truly no response.</p>
+      <p style="font-size:24px"><b>Many channels → many tests</b>: correct (FDR) before calling channels “active”.</p>
+      <p style="font-size:24px"><b>Not significant ≠ no response</b>: it means not enough evidence.</p>
+    </div>
+    <div class="grow" data-widget="glmread"></div>
+  </div>
+  <div class="src">Full model: task + cosine drift + short-channel regressors, AR(8) pre-whitened, fitted live on unfiltered HbO/HbR · task β rescaled to the regressor peak (µM) · p two-sided from t (normal approximation: thousands of samples) · Benjamini &amp; Hochberg 1995 (FDR)</div>
+  <aside class="notes">Walk the table for S1–D1. Right tapping: HbO β clearly above zero, error bar far from zero, large t, tiny p, and HbR negative: the textbook pattern. Left tapping: smaller but still significant here. Control: error bar crosses zero, n.s. Explain t as a signal-to-noise ratio for β. Then click a frontal or far channel: bars shrink, error bars cross zero. Warn about two things: (1) with 20 channels × 3 conditions × 2 chromophores you run 120 tests, so some will be 'significant' by chance: use FDR. (2) An n.s. result is not proof of no response. MNE-NIRS gives all of this in glm.to_dataframe(): theta (= β, in molar), se, t, p_value.</aside>
+</section>
+
+<section class="slide" id="glmar" data-title="GLM step 5: AR noise model">
+  <div class="kicker">The GLM, step by step · 5 / 6</div>
+  <h2>Step 5: fNIRS noise has memory: the AR model</h2>
+  <div class="row grow" style="gap:40px">
+    <div class="col" style="width:600px;gap:12px">
+      <p style="font-size:24px">Plain least squares (<b>OLS</b>) assumes every sample's noise is <b>independent</b>.</p>
+      <p style="font-size:24px">fNIRS takes several samples a second, and breathing, Mayer waves and drift change slowly, so <b>neighbouring samples share their noise</b> (<i>autocorrelation</i>). OLS thinks it has far more independent information than it does: SE too small, <b>t too big</b>.</p>
+      <p style="font-size:24px"><b>Test it</b> with fake experiments: 30 blocks at random times, where nothing happened (the real task stays in the model). A fair test calls <b>5%</b> of them “significant”.</p>
+      <p style="font-size:24px"><b>AR(p) model</b>: predict each noise sample from the previous p samples, then fit the GLM on what could not be predicted (<b>pre-whitening</b>). From ~70% to <span style="white-space:nowrap">~10–20%</span>: much better, not perfect.</p>
+      <p class="small muted">MNE-NIRS: run_glm(noise_model="ar5" or "auto") · Homer3: hmrR_GLM glmSolveMethod 2 (AR-IRLS)</p>
+    </div>
+    <div class="grow" data-widget="glmar"></div>
+  </div>
+  <div class="src">Fake (null) experiments computed live: random onsets, 5 s boxcar ⊗ HRF, added to the full model (task + drift + short channels) on unfiltered HbO · AR(8) by Yule–Walker on the OLS residuals, then refit · Barker, Aarabi &amp; Huppert 2013 Biomed Opt Express 4:1366 · Huppert 2016 Neurophotonics 3:010401</div>
+  <aside class="notes">Each fake experiment invents a condition that never happened: 30 five-second blocks at random times. The real tapping is still in the model, so any 'response' to the fake condition is pure noise. Ask the room: how often should the test say 'significant' at p &lt; 0.05? Answer: 5% of the time, by definition. The grey histogram is OLS: its t-values spread far beyond ±1.96, and around 70% of these non-experiments come out 'significant' on this recording. That is what autocorrelated noise does when you pretend it is independent. The red histogram is the same fits with the AR noise model: much closer to the green curve (what a fair test gives). Be honest about the number: on this recording it lands around 10–20% depending on the channel (S5–D7 about 10%, S1–D1 about 20%), not the ideal 5%. The AR model is an approximation; Homer3's AR-IRLS adds robust weighting against outliers, and group-level statistics across subjects (where every subject counts once) are the final safeguard. Press 'run 40 more' to tighten the estimate, or switch channels. Take-home: never report an OLS t for fNIRS; MNE-NIRS and Homer3 both default to AR-based models for this reason.</aside>
+</section>
+
+<section class="slide" id="glmcon" data-title="GLM step 6: contrasts">
+  <div class="kicker">The GLM, step by step · 6 / 6</div>
+  <h2>Step 6: contrasts: ask a question about several β at once</h2>
+  <div class="row grow" style="gap:40px">
+    <div class="col" style="width:560px;gap:12px">
+      <p style="font-size:24px">A <b>contrast</b> is one weight per column, <b>c</b>. The effect is <span class="mono">c·β</span> (a weighted sum of β), with its own SE and t.</p>
+      <p style="font-size:24px"><span class="mono">[0, +1, 0]</span>: is there a response to left tapping (vs rest)?</p>
+      <p style="font-size:24px"><span class="mono">[0, +1, −1]</span>: is the response to left tapping <i>bigger</i> than to right? Expect right motor cortex <b class="hbo">+</b>, left <b class="hbr">−</b>.</p>
+      <p style="font-size:24px"><span class="mono">[−1, +½, +½]</span>: tapping (either hand) vs control. When comparing conditions, weights sum to 0.</p>
+      <p style="font-size:24px">Never compare two t-values by eye (“6.4 vs 3.7, so Right &gt; Left”): only the contrast accounts for both uncertainties.</p>
+    </div>
+    <div class="grow" data-widget="glmcon"></div>
+  </div>
+  <div class="src">MNE-NIRS glm.compute_contrast(c) · Homer3: compare β from hmrR_GLM · contrast t = c·β / √(cᵀ·Cov(β)·c), live on HbO with the AR model · Poldrack et al. 2011 ch. 5</div>
+  <aside class="notes">Click through the four buttons. Left tapping alone: the right hemisphere lights up (motor cortex is crossed). Right tapping: the left hemisphere. Left − Right: both at once, with opposite signs: red where left tapping wins, blue where right wins. That one map summarises the experiment. Tapping − Control: both motor cortices positive. Make the point about comparing t-values by eye: a channel can be significant for one condition and not the other while the difference between them is not significant. Only the contrast answers 'is A bigger than B?'.</aside>
+</section>
+
 <!-- 25 -->
-<section class="slide" id="glm" data-title="GLM">
-  <h2>The GLM: model the whole time series</h2>
+<section class="slide" id="glm" data-title="GLM: all together">
+  <h2>Putting it together: the full GLM, live</h2>
   <div class="pipebar" data-widget="pipebar"></div>
   <div class="grow" data-widget="glm"></div>
-  <div class="src">Model y = Xβ + ε with SPM-style double-gamma HRF, cosine drifts (0.005 Hz), short-channel regressors; AR pre-whitening as in Barker et al. 2013 Biomed Opt Express 4:1366 (AR-IRLS) and Huppert 2016 Neurophotonics 3:010401 · fitted live on unfiltered HbO</div>
-  <aside class="notes">Left: the design matrix (time runs downward). Switch OLS ↔ AR: same β, much smaller t. fNIRS noise is autocorrelated, so OLS is over-confident. Toggle short-channel regressors; change the HRF peak. The three maps are t-values: left hemisphere for right tapping, right for left, and the contrast shows both.</aside>
+  <div class="src">Panels: design matrix (columns = regressors, time runs downward) · data and model fit for one channel · HbO t-maps and the β / t table. Model y = Xβ + ε with SPM-style double-gamma HRF, cosine drifts (0.005 Hz), short-channel regressors; AR pre-whitening as in Barker et al. 2013 Biomed Opt Express 4:1366 (AR-IRLS) and Huppert 2016 Neurophotonics 3:010401 · fitted live on unfiltered HbO</div>
+  <aside class="notes">Everything from the last six slides in one view. Left: the design matrix (time runs downward; the three task columns, then drift cosines, then short channels and the constant). Switch OLS ↔ AR: same β, much smaller t (step 5). fNIRS noise is autocorrelated, so OLS is over-confident. Toggle short-channel regressors; change the HRF peak. The three maps are t-values: left hemisphere for right tapping, right for left, and the contrast shows both.</aside>
+</section>
+
+<section class="slide" id="glmvsavg" data-title="GLM or block average?">
+  <div class="kicker">The GLM · in context</div>
+  <h2>GLM or block average? Use both</h2>
+  <div class="row grow" style="gap:44px;align-items:flex-start;margin-top:20px">
+    <div class="grow"><table class="t tight" style="font-size:25px">
+      <tr><th></th><th>Block average</th><th>GLM</th></tr>
+      <tr><td><b>How</b></td><td>cut a window around each trigger and average</td><td>fit a model to the whole recording at once</td></tr>
+      <tr><td><b>Close / overlapping blocks</b></td><td>responses blur together</td><td>separated: responses add up, the model knows</td></tr>
+      <tr><td><b>Drift, scalp signals</b></td><td>must be removed first (filter, regression)</td><td>modelled at the same time (nuisance columns)</td></tr>
+      <tr><td><b>Output</b></td><td>an average time course</td><td>one number per condition (β) + its uncertainty (t, p)</td></tr>
+      <tr><td><b>Best for</b></td><td>seeing the <i>shape</i> of the response</td><td><i>testing</i> and <i>comparing</i> conditions</td></tr></table></div>
+    <div class="col" style="width:520px;gap:16px">
+      <p style="font-size:26px">The <b>block average</b> shows the response's <b>shape</b>: check it looks like a haemodynamic response (rises, peaks at ~5–8 s, HbR goes down).</p>
+      <p style="font-size:26px">The <b>GLM</b> gives the <b>numbers to test</b>: one β per condition, with SE, t and p, and contrasts between conditions.</p>
+      <p style="font-size:26px">If they disagree, trust neither until you know why: usually motion, a bad channel, or a wrong trigger.</p>
+    </div>
+  </div>
+  <div class="src">Huppert 2016 Neurophotonics 3:010401 · Pinti et al. 2020 Ann NY Acad Sci 1464:5 (fNIRS review) · Yücel et al. 2021 Neurophotonics 8:012101 (best practices)</div>
+  <aside class="notes">Now that the GLM makes sense, place it next to what they already know. The key practical difference: blocks closer than ~15 s overlap, and only the GLM can pull them apart because it knows the responses add up. The GLM also models drift and scalp signal at the same time instead of filtering them away first. Workflow: always look at the block average first; a GLM will happily give you a β for a channel that is pure motion artefact.</aside>
 </section>
 
 <!-- 26 -->
-<section class="slide" id="glmcode" data-title="GLM code">
-  <h2>GLM in practice</h2>
-  <div class="row grow">
-    <div class="grow"><div class="kicker">MNE-NIRS</div><pre class="code" style="font-size:21px">
-from mne_nirs.experimental_design import \
-    make_first_level_design_matrix
-from mne_nirs.statistics import run_glm
+<section class="slide" id="glmq" data-title="Quiz: reading a GLM">
+  <div class="kicker">Quiz</div><h2>A channel, HbO: β<sub>Left</sub> = 0.13 µM, t = 3.7 · β<sub>Right</sub> = 0.23 µM, t = 6.4 · β<sub>Control</sub> ≈ 0, t = −0.2. Which is right?</h2>
+  <div class="quiz"><div class="opts">
+    <button class="opt">Right tapping activates this channel more than left tapping, because 6.4 &gt; 3.7</button>
+    <button class="opt">Control has no effect here: t = −0.2 proves it</button>
+    <button class="opt" data-correct>Both tapping conditions show a response; whether Right &gt; Left needs the contrast [0, −1, +1]</button>
+    <button class="opt">HbO here rose by exactly 0.23 µM during right tapping</button></div>
+    <p class="why">Two t-values can't be compared by eye: only the contrast tests the difference, with both uncertainties. t = −0.2 is <i>no evidence</i>, not proof of zero. And β's size depends on how the regressor is scaled and on ppf, so it is not an exact µM change.</p></div>
+  <div class="src">Example values (close to MNE-NIRS run_glm on S1–D1 of this recording, resampled to 0.6 Hz, AR(5)) · Poldrack et al. 2011 ch. 5 · Huppert 2016</div>
+  <aside class="notes">Give the room 30 s to vote. Each wrong option is a classic mistake: comparing t-values by eye; reading a non-significant result as proof of absence; treating β as an exact physical change. Then jump back to step 6 (contrasts) and click Left − Right: the contrast answers the question directly.</aside>
+</section>
 
+<section class="slide" id="glmcode" data-title="GLM code">
+  <h2>GLM in practice: every argument explained</h2>
+  <div class="row grow">
+    <div class="grow"><div class="kicker">MNE-NIRS</div><pre class="code" style="font-size:19px">
+# 1. design matrix X (step 3)
 dm = make_first_level_design_matrix(
-        raw_hb, hrf_model="spm", stim_dur=5.0,
-        drift_model="cosine", high_pass=0.005)
-dm["ShortHbO"] = short_hbo_mean     # nuisance
+    raw_hb,               # UNfiltered HbO/HbR
+    hrf_model="spm",      # canonical HRF (step 1)
+    stim_dur=5.0,         # task length (s): boxcar
+    drift_model="cosine", # slow-drift columns for
+    high_pass=0.005)      # everything below 0.005 Hz
+dm["ShortHbO"] = short_hbo_mean   # nuisance: scalp
+dm["ShortHbR"] = short_hbr_mean
+
+# 2. fit every channel, AR noise model (step 5)
 glm = run_glm(raw_hb, dm, noise_model="ar5")
-glm.to_dataframe()           # β, t, p per channel</pre></div>
-    <div class="grow"><div class="kicker">Homer3</div><pre class="code" data-lang="m" style="font-size:21px">
+df = glm.to_dataframe()   # theta (= β, molar), se,
+                          # t, p_value per channel
+# 3. contrast Left − Right (step 6)
+c = np.zeros(dm.shape[1]); c[[1, 2]] = [1, -1]
+con = glm.compute_contrast(c)</pre></div>
+    <div class="grow"><div class="kicker">Homer3</div><pre class="code" data-lang="m" style="font-size:19px">
 dc = hmrR_OD2Conc(dod_unfiltered, prb, [6 6]);
-[yavg,~,~,~,yres,~,beta,~,stats] = ...
-  hmrR_GLM(dc, stim, prb, mlAct, [], tInc, [], ...
-           [-5 15], 2, 2, [0.1 3 1.8 3], ...
-           15, 1, 0, []);
-% glmSolveMethod 2 = AR-IRLS
-% basis 2 = modified gamma
-% SS regression: channels &lt; 15 mm
-% driftOrder 0 with AR-IRLS</pre></div>
+[yavg,~,~,~,yres,~,beta,~,stats] = hmrR_GLM( ...
+    dc, stim, prb, mlAct, [], tInc, [], ...
+    [-5 15],       % trange: window of the HRF (s)
+    2,             % glmSolveMethod 2 = AR-IRLS
+                   %   (AR noise model, step 5)
+    2,             % idxBasis 2 = modified gamma
+    [0.1 3 1.8 3], % basis parameters (help hmrR_GLM)
+    15,            % rhoSD_ssThresh: channels shorter
+                   %   than 15 mm = short channels
+    1,             % short-channel method (help)
+    0,             % driftOrder: 0, AR-IRLS copes
+    []);           % c_vector: no contrast here
+% beta: β per channel and condition
+% yavg: model-based HRF, like a block average</pre></div>
   </div>
-  <div class="guiroute"><span class="k">Homer3 GUI</span><span class="p">in the stream, replace <b>hmrR_BlockAvg</b> with <b>hmrR_GLM</b> (Edit Options: trange, driftOrder, rhoSD_ssThresh for short channels) → Calculate → tick <b>HRF</b>.</span><button class="btn" data-hstep="4">▶ show me in the GUI</button></div>
+  <div class="guiroute"><span class="k">Homer3 GUI</span><span class="p">in the stream, replace <b>hmrR_BlockAvg</b> with <b>hmrR_GLM</b> (Edit Options: trange, driftOrder, rhoSD_ssThresh for short channels) → Calculate → tick <b>HRF</b>.</span><button class="btn" data-hstep="4">▶ show me in the GUI ↗</button></div>
   <div class="src">MNE-NIRS run_glm and make_first_level_design_matrix (mne.tools/mne-nirs) · Homer3 hmrR_GLM help text · Barker et al. 2013</div>
 </section>
+
+<section class="slide" id="glmgloss" data-title="GLM glossary">
+  <div class="kicker">Keep this one open</div><h2>GLM glossary</h2>
+  <div class="grid2" style="gap:28px;align-items:start">
+    <table class="t tight" style="font-size:20px">
+      <tr><td><b>Regressor</b> (predictor, column)</td><td>a time series you expect to explain part of the signal</td></tr>
+      <tr><td><b>Design matrix X</b></td><td>all regressors side by side: one column each, one row per sample</td></tr>
+      <tr><td><b>β</b> (beta; <span class="mono">theta</span> in MNE)</td><td>the weight of a regressor: how much of it is in the data</td></tr>
+      <tr><td><b>HRF</b></td><td>the typical haemodynamic response to a brief event (peak ~5–6 s)</td></tr>
+      <tr><td><b>Boxcar</b></td><td>1 while the task is on, 0 otherwise</td></tr>
+      <tr><td><b>Convolution ⊗</b></td><td>boxcar ⊗ HRF = the predicted response to the task</td></tr>
+      <tr><td><b>Nuisance regressor</b></td><td>models what you don't care about (drift, scalp) so it doesn't bias the task β</td></tr>
+      <tr><td><b>Residuals ε</b></td><td>data minus model: what is left unexplained</td></tr></table>
+    <table class="t tight" style="font-size:20px">
+      <tr><td><b>OLS</b></td><td>ordinary least squares: the β with the smallest sum of squared residuals</td></tr>
+      <tr><td><b>Autocorrelation</b></td><td>noise samples close in time are similar; OLS then gives t-values that are too big</td></tr>
+      <tr><td><b>AR(p) / pre-whitening</b></td><td>model each noise sample from the previous p, fit on what is left: honest t</td></tr>
+      <tr><td><b>SE</b></td><td>standard error: how much β would wobble if you reran the experiment</td></tr>
+      <tr><td><b>t, p</b></td><td>t = β / SE; p = chance of a β this large if there were no response</td></tr>
+      <tr><td><b>Contrast c</b></td><td>weights over β to ask one question, e.g. [0, +1, −1] = Left − Right</td></tr>
+      <tr><td><b>First / second level</b></td><td>first: one recording (these slides) · second: combine subjects' β (group slide)</td></tr>
+      <tr><td><b>FDR</b></td><td>false discovery rate correction for testing many channels at once</td></tr></table>
+  </div>
+  <div class="src">Terms as used in MNE-NIRS, nilearn and Homer3 · Poldrack, Mumford &amp; Nichols 2011 · Huppert 2016 Neurophotonics 3:010401 · Benjamini &amp; Hochberg 1995</div>
+  <aside class="notes">Leave this up during the hands-on. Every term has appeared on one of the step slides; point back to them if someone asks.</aside>
+</section>
+
 
 <!-- 27 -->
 <section class="slide" id="q3" data-title="Quiz: OLS vs AR">
@@ -476,7 +753,7 @@ writetable(tbl, 'sub-01_block_average.csv');
 save('homer3_results.mat', 'dcAvg', 'beta', 'stats');
 % GUI: processing stream saved as processOpt .cfg</pre></div></div>
   </div>
-  <div class="guiroute"><span class="k">Homer3 GUI</span><span class="p"><b>File → Export → HRF</b>: Data Type 'HRF' (time courses) or 'Subjects HRF mean' (one number per window) → SUBMIT → tab-separated .txt.</span><button class="btn" data-hstep="11">▶ show me in the GUI</button></div>
+  <div class="guiroute"><span class="k">Homer3 GUI</span><span class="p"><b>File → Export → HRF</b>: Data Type 'HRF' (time courses) or 'Subjects HRF mean' (one number per window) → SUBMIT → tab-separated .txt.</span><button class="btn" data-hstep="11">▶ show me in the GUI ↗</button></div>
   <div class="src">MNE: Raw.save, Epochs.to_data_frame, mne_nirs.io.write_raw_snirf · Homer3 SnirfClass.Save · BIDS-NIRS derivatives: bids-specification.readthedocs.io</div>
   <aside class="notes">Always save the settings with the data (JSON button). One tidy table: subject, channel/ROI, condition, chroma, metric, value.</aside>
 </section>
